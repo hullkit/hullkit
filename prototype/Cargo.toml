@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["host", "sdk", "plugins/demo", "plugins/sneaky"]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+strip = true
+codegen-units = 4

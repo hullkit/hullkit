@@ -1,0 +1,17 @@
+[package]
+name = "mycli"
+version = "0.1.0"
+edition = "2021"
+description = "Prototype CLI host with permission-gated WASM plugins"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+ureq = "2"
+url = "2"
+wasmparser = "0.263"
+wasmtime = { version = "=51.0.0", features = ["anyhow"] }
+wasmtime-wasi = "=51.0.0"
