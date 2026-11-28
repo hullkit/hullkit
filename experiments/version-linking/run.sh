@@ -16,6 +16,9 @@ build_guest 0.1.0
 build_guest 0.1.3
 build_guest 1.0.0
 build_guest 1.1.0 shout
+cp out/guest-1.1.0.wasm out/guest-1.1.0-shout.wasm
+build_guest 1.1.0
+cp out/guest-1.1.0.wasm out/guest-1.1.0-plain.wasm
 build_guest 2.0.0
 rm -rf guest/wit
 cargo build -q --release -p host
@@ -34,10 +37,11 @@ row 2  0.1.0 0.1.3             0.1.0 "link (newer patch)"
 row 3  0.1.3 0.1.0             0.1.3 "link (older patch)"
 row 4  0.1.0 0.2.0             0.1.0 "refuse (0.x minor is breaking)"
 row 5  1.0.0 1.4.0+shout       1.0.0 "link (newer minor)"
-row 6  1.1.0 1.4.0+shout       1.1.0 "link"
-row 7  1.1.0 1.0.0             1.1.0 "refuse (host lacks shout)"
+row 6  1.1.0-shout 1.4.0+shout 1.1.0 "link"
+row 7  1.1.0-shout 1.0.0       1.1.0 "refuse (host lacks shout)"
 row 8  1.0.0 2.0.0             1.0.0 "refuse (new major)"
 row 9  1.0.0 1.4.0+shout,2.0.0 1.0.0 "link (two majors side by side)"
 row 10 2.0.0 1.4.0+shout,2.0.0 2.0.0 "link (two majors side by side)"
 row 11 1.0.0 1.4.0+shout       1.4.0 "export found by semver?"
 row 12 1.0.0 1.4.0+shout       2.0.0 "export not found"
+row 13 1.1.0-plain 1.0.0       1.1.0 "? (built against 1.1.0, never calls shout)"

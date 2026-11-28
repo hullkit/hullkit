@@ -461,7 +461,7 @@ A plugin keeps working on every host whose contract version is the same major an
 **Rules**
 
 - **Install-time check.** A plugin needing contract 1.5 on a host providing 1.3 fails to install with "requires CLI support for hullkit:plugin 1.5; update the CLI". It never fails later at run time.
-- **Two majors side by side.** After contract 2.0 ships, hosts keep linking 1.x as well for at least 12 months, so existing plugins keep running.
+- **Two majors side by side.** After contract 2.0 ships, hosts keep linking 1.x as well for at least 12 months, so existing plugins keep running. wasmtime supports this with one linker definition per major ([experiment](../experiments/version-linking/README.md)).
 - **Deprecation before removal.** A function or interface is deprecated in a minor release, `hullkit validate` warns plugins that import it, and removal waits for the next major.
 - **WIT records cannot grow.** Adding a field to a record breaks existing plugins, so new data means a new function version, for example `run-v2` alongside `run`.
 - **WASI.** The contract pins WASI 0.2.x. Adopting WASI 0.3 (native async) is planned as contract 2.0, once WASI 0.3 is stable in wasmtime and in the tier 1 toolchains.
@@ -546,7 +546,7 @@ The biggest technical unknowns are how big and how slow TypeScript and Python pl
 | --- | --- | --- |
 | Someone registers the name first. "Hullkit" was free on crates.io, npm, PyPI and as a GitHub login on 2026-11-28 | A rename after release breaks every install and import | GitHub org registered. The `@hullkit` npm scope is taken, so npm uses unscoped `hullkit`, `hullkit-sdk` and `create-hullkit`. Still to register: crates, PyPI names, a domain and Docker Hub |
 | TypeScript and Python components embed a runtime, so they may be large or slow to start | Slower commands from those plugins | Tier 2 if needed; measure in milestone 3; per-language budgets |
-| wasmtime may not link a 1.2 import against a 1.4 export without help | Breaks the contract's semver promise | Milestone 0 spike; fall back to the host linking every released minor |
+| ~~wasmtime may not link a 1.2 import against a 1.4 export without help~~ Resolved: the [version-linking experiment](../experiments/version-linking/README.md) showed wasmtime 51 links semver-compatible versions in both directions and refuses incompatible ones at install | None | None needed: one linker definition per compatible line |
 | wasmtime releases a new major version monthly | Upgrade churn for host packages | Pin per release and upgrade on a schedule; caches invalidate on their own |
 | `exec:` grants are broad: `git` or `sh` can do almost anything | Sandbox bypass with user consent | High-risk label, subcommand scoping, organization policy can forbid it |
 | Few plugins exist at launch | Slow adoption | Strong templates in four languages; ship common needs as core extensions |

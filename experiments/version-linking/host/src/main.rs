@@ -6,7 +6,8 @@
 //!
 //! Prints one line starting with OK, INSTALL-CHECK FAILED, or EXPORT NOT FOUND.
 
-use anyhow::{Context, Result};
+use wasmtime::Result;
+use wasmtime::error::Context;
 use wasmtime::component::{Component, Linker, ResourceTable};
 use wasmtime::{Engine, Store};
 use wasmtime_wasi::{WasiCtx, WasiCtxBuilder, WasiCtxView, WasiView};
@@ -25,7 +26,7 @@ impl WasiView for State {
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [guest, provided, export_version] = args.as_slice() else {
-        anyhow::bail!("usage: host <guest.wasm> <provided versions> <export version>");
+        wasmtime::bail!("usage: host <guest.wasm> <provided versions> <export version>");
     };
 
     let engine = Engine::default();
@@ -50,7 +51,7 @@ fn main() -> Result<()> {
     let pre = match linker.instantiate_pre(&component) {
         Ok(pre) => pre,
         Err(error) => {
-            println!("INSTALL-CHECK FAILED: {}", error.root_cause());
+            println!("INSTALL-CHECK FAILED: {error:#}");
             return Ok(());
         }
     };

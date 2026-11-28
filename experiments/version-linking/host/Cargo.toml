@@ -5,6 +5,5 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
-anyhow = "1"
 wasmtime = "=51.0.0"
 wasmtime-wasi = "=51.0.0"
