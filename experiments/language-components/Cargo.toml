@@ -1,0 +1,12 @@
+# Milestone 0 experiment: size, start time and memory of TypeScript and Python plugin components
+# compared with Rust. Separate from the main workspace; run ./run.sh. Results are in README.md.
+[workspace]
+resolver = "3"
+members = ["rust", "host"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+
+[profile.release]
+strip = true

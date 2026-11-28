@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "outDir": "dist",
+    "typeRoots": [],
+    "skipLibCheck": true,
+    "paths": {
+      "exp:plugin/host@1.0.0": [
+        "./types/interfaces/exp-plugin-host.d.ts"
+      ]
+    }
+  },
+  "include": [
+    "plugin.ts",
+    "types/**/*.d.ts"
+  ]
+}
