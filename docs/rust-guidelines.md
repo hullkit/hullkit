@@ -106,7 +106,7 @@ The `release-assertions` profile (optimized, with debug assertions and overflow 
 
 ## Unsafe code and FFI
 
-- `unsafe_code = "forbid"` is set workspace-wide. The only exception is `hullkit-alloc-counter`, whose lint table sets `deny` and which allows `unsafe` in exactly one `#[expect(unsafe_code, reason = "...")]` impl.
+- `unsafe_code = "forbid"` is set workspace-wide. There are two exceptions, each with its own lint table that sets `deny`. `hullkit-alloc-counter` allows `unsafe` in exactly one `#[expect(unsafe_code, reason = "...")]` impl. `hullkit-runtime` allows it in exactly one `#[expect]` block, which loads the host's own precompiled plugin cache with `Component::deserialize_file`; the code wasmtime's `bindgen!` generates also contains `unsafe`, so that crate cannot use `forbid`.
 - Before adding `unsafe` anywhere else: show that safe code is insufficient, isolate it in the smallest module behind a safe API, add a `SAFETY:` comment to every block stating the pointer, alignment, initialization, aliasing, lifetime and concurrency invariants, enforce preconditions in release-active code or types, and add tests plus Miri coverage. That crate then gets its own lint table, like `hullkit-alloc-counter`.
 - Never write an `unsafe impl Send` or `Sync` without a written proof covering all interior state, callbacks and FFI.
 - Prefer a single owner, bounded message passing, immutable shared data or handles into a store over `Arc<Mutex<T>>` as a default.
@@ -161,7 +161,7 @@ The `release-assertions` profile (optimized, with debug assertions and overflow 
 | dependency policy | `cargo deny check` |
 | docs | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` |
 
-When the first unsafe code beyond `hullkit-alloc-counter` lands, add `cargo miri test` for that crate. Benchmarks used as merge gates need stable fixtures, warmup, hardware metadata and noise-aware thresholds; noisy microbenchmarks are never a hard correctness gate.
+Miri cannot run `hullkit-runtime`, because wasmtime executes generated machine code; its one `unsafe` block is covered instead by tests that load, corrupt and rebuild the cache. When other unsafe code lands, add `cargo miri test` for that crate. Benchmarks used as merge gates need stable fixtures, warmup, hardware metadata and noise-aware thresholds; noisy microbenchmarks are never a hard correctness gate.
 
 ## Review checklist
 
