@@ -1,12 +1,8 @@
 # Hullkit
 
-Hullkit is a Rust framework for building command-line tools that users extend
-with sandboxed WebAssembly plugins. Plugins can be written in Rust, TypeScript,
-Go or Python, ship as one `.wasm` file for every OS and CPU, and run with only
-the permissions the user approved.
+Hullkit is a Rust framework for building command-line tools that users extend with sandboxed WebAssembly plugins. Plugins can be written in Rust, TypeScript, Go or Python, ship as one `.wasm` file for every OS and CPU, and run with only the permissions the user approved.
 
-**Status: design and prototype.** There is no usable release yet. The packages
-published as 0.0.1 on crates.io, npm and PyPI only reserve the names.
+**Status: design and prototype.** There is no usable release yet. The packages published as 0.0.1 on crates.io, npm and PyPI only reserve the names.
 
 ## What's here
 
