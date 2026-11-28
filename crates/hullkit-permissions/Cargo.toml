@@ -1,0 +1,16 @@
+[package]
+name = "hullkit-permissions"
+description = "Parses and classifies Hullkit permission strings such as net:api.example.com."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+hullkit-alloc-counter = { path = "../hullkit-alloc-counter" }
+
+[lints]
+workspace = true

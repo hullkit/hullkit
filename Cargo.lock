@@ -39,6 +39,13 @@ name = "hullkit-parser"
 version = "0.1.0"
 
 [[package]]
+name = "hullkit-permissions"
+version = "0.1.0"
+dependencies = [
+ "hullkit-alloc-counter",
+]
+
+[[package]]
 name = "hullkit-plugins"
 version = "0.1.0"
 
