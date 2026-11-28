@@ -3,3 +3,4 @@
 /experiments/*/target/
 /experiments/*/out/
 __pycache__/
+/crates/*/tests/fixtures/*/target/

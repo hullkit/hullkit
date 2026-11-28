@@ -38,6 +38,17 @@ unwrap_used = "deny"
 disallowed_macros = "allow"
 disallowed_types = "allow"
 
+# wasmtime compiles plugins with Cranelift; unoptimized, that takes seconds per plugin and makes
+# the runtime's tests slow. Optimizing just the compiler keeps debug builds fast to rebuild.
+[profile.dev.package.cranelift-codegen]
+opt-level = 3
+
+[profile.dev.package.regalloc2]
+opt-level = 3
+
+[profile.dev.package.wasmtime-internal-cranelift]
+opt-level = 3
+
 [profile.release]
 overflow-checks = true
 
