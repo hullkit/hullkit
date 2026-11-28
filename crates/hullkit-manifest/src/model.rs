@@ -106,7 +106,7 @@ fn default_true() -> bool {
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct Example {
-    /// The command line, such as `acme deploy --env prod`.
+    /// The command line, such as `{bin} {command} --env prod`. Help replaces `{bin}` with the CLI's name and `{command}` with this command as typed in that CLI, so the example is right in any host.
     pub command: String,
     /// What the example does.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -16,7 +16,7 @@
       "summary": "Deploy the current project",
       "description": "Builds the project and deploys it to the chosen environment.",
       "examples": [
-        { "command": "acme deploy --env prod", "description": "Deploy to production" }
+        { "command": "{bin} {command} --env prod", "description": "Deploy to production" }
       ],
       "aliases": ["ship"],
       "json": true,

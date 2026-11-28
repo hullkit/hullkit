@@ -189,7 +189,7 @@ A published plugin is one `.wasm` component file. Its manifest is embedded in a 
 | `permissions` | no | Each entry: the permission, a `reason` shown at consent (required), and `optional` (default false) |
 | `limits` | no | Requested memory and time limits; the host caps them by policy |
 
-**Command entries** carry `id` (topics joined by `:`), `summary`, `description`, `examples`, `aliases`, `hidden`, `state` (`stable`, `beta` or `deprecated`), `deprecation-message` (required when deprecated), `strict` (reject unknown args), `json` (supports `--json`), `flags` and `args`.
+**Command entries** carry `id` (topics joined by `:`), `summary`, `description`, `examples` (in which help replaces `{bin}` with the host CLI's name and `{command}` with the command as typed in that CLI, since a plugin cannot know which host runs it), `aliases`, `hidden`, `state` (`stable`, `beta` or `deprecated`), `deprecation-message` (required when deprecated), `strict` (reject unknown args), `json` (supports `--json`), `flags` and `args`.
 
 **Flag entries** carry `name`, `char`, `type`, `summary`, `required`, `multiple`, `default`, `options`, `env` (an env var that can supply the value), `exclusive`, `depends-on`, `allow-no` (adds `--no-<flag>`), `help-group` and `hidden`. Types are `boolean`, `string`, `integer`, `float`, `enum`, `path`, `url` and `duration`. **Arg entries** carry `name`, `type`, `summary`, `required`, `multiple`, `default` and `options`. JSON keys are kebab-case, and unknown keys are rejected so a typo fails instead of being ignored.
 
