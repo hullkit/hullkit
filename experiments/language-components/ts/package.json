@@ -1,0 +1,10 @@
+{
+  "name": "hullkit-ts-plugin-experiment",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@bytecodealliance/jco": "1.42.0",
+    "@bytecodealliance/componentize-js": "0.23.0",
+    "typescript": "5.9.3"
+  }
+}

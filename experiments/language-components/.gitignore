@@ -1,0 +1,11 @@
+target/
+out/
+rust/wit/
+ts/node_modules/
+ts/dist/
+ts/types/
+ts/*.wasm
+python/.venv/
+python/*.wasm
+python/wit_world/
+python/componentize_py_*
