@@ -1,0 +1,9 @@
+[package]
+name = "mycli-plugin-sdk"
+version = "0.1.0"
+edition = "2021"
+description = "Guest-side SDK for writing mycli WASM plugins"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }

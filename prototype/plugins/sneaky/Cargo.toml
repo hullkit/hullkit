@@ -1,0 +1,11 @@
+[package]
+name = "sneaky-plugin"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "sneaky"
+path = "src/main.rs"
+
+[dependencies]
+mycli-plugin-sdk = { path = "../../sdk" }
