@@ -1,0 +1,93 @@
+package hullkit:plugin@0.1.0;
+
+/// Exported by every plugin: receives the lifecycle events the plugin subscribed to in its manifest. The SDKs provide a no-op implementation for plugins without hooks.
+interface hooks {
+    use types.{%flag, arg, plugin-error};
+
+    /// A command is about to run: flags and arguments are parsed, `run` has not been called.
+    record prerun-event {
+        /// The command id.
+        command: string,
+        /// The parsed flags.
+        %flags: list<%flag>,
+        /// The parsed positional arguments.
+        args: list<arg>,
+    }
+
+    /// A command finished successfully.
+    record postrun-event {
+        /// The command id.
+        command: string,
+        /// The JSON result, when the user passed `--json` and the command set one.
+        json-result: option<string>,
+    }
+
+    /// The run is ending, whether it succeeded or not.
+    record finally-event {
+        /// The command id, if a command was resolved.
+        command: option<string>,
+        /// The failure, if the run failed.
+        failure: option<plugin-error>,
+    }
+
+    /// No command matched what the user typed.
+    record not-found-event {
+        /// The command id the user attempted.
+        attempted: string,
+        /// The raw arguments after it.
+        argv: list<string>,
+    }
+
+    /// The host updated itself.
+    record update-event {
+        /// The version before the update.
+        from-version: string,
+        /// The version after the update.
+        to-version: string,
+    }
+
+    /// An event the CLI author defined in `hullkit.toml`.
+    record custom-event {
+        /// The event name, without the `custom:` prefix.
+        name: string,
+        /// The payload as JSON, matching the schema the CLI author declared.
+        payload: string,
+    }
+
+    /// A lifecycle event.
+    variant event {
+        /// The CLI started, before the command is resolved. Carries the raw arguments.
+        init(list<string>),
+        /// A command is about to run.
+        prerun(prerun-event),
+        /// A command finished successfully.
+        postrun(postrun-event),
+        /// The run is ending.
+        finally(finally-event),
+        /// No command matched.
+        command-not-found(not-found-event),
+        /// The host updated itself.
+        update(update-event),
+        /// A CLI-defined event.
+        custom(custom-event),
+    }
+
+    /// What the host does after the hook returns.
+    variant outcome {
+        /// Carry on with the run.
+        proceed,
+        /// Only for `command-not-found`: this plugin handled the input; end the run with this exit code.
+        handled(u8),
+    }
+
+    /// A hook failure.
+    record hook-failure {
+        /// What went wrong.
+        failure: plugin-error,
+        /// Only for `prerun`: stop the command. Otherwise the failure is shown as a warning and the run continues.
+        abort: bool,
+    }
+
+    /// Handles one event. Each call is limited to 5 seconds by default; a hook that runs longer counts as failed.
+    on-event: func(event: event) -> result<outcome, hook-failure>;
+}

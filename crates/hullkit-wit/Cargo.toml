@@ -8,6 +8,12 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 publish.workspace = true
+include = ["src", "wit"]
+
+# Test-only: parse the WIT package and generate guest bindings, as hosts and SDKs will.
+[dev-dependencies]
+wit-bindgen-core = "0.63"
+wit-bindgen-rust = "0.63"
 
 [lints]
 workspace = true

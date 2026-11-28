@@ -1,0 +1,15 @@
+package hullkit:plugin@0.1.0;
+
+/// The world every Hullkit plugin targets. A plugin may also import the standard WASI interfaces listed in the `hullkit-wit` crate docs; hosts refuse any other import at install.
+world plugin {
+    import output;
+    import prompt;
+    import log;
+    import config;
+    import secrets;
+    import process;
+    import host;
+
+    export commands;
+    export hooks;
+}
