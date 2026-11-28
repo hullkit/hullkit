@@ -1,0 +1,14 @@
+package exp:plugin@2.0.0;
+
+interface host {
+    hello: func() -> string;
+}
+
+interface commands {
+    run: func() -> string;
+}
+
+world plugin {
+    import host;
+    export commands;
+}

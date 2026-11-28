@@ -145,6 +145,10 @@ impl Manifest {
 
     /// Whether a host providing `contract` satisfies the plugin's `api` requirement. Returns
     /// false if `api` does not parse, which validation already reports.
+    ///
+    /// `api` is advisory: use this for registry filtering and to explain a failed install, never
+    /// to refuse one. Whether a plugin can run is decided by type-checking its imports against
+    /// the host (`instantiate_pre`).
     #[must_use]
     pub fn supports_contract(&self, contract: &semver::Version) -> bool {
         semver::VersionReq::parse(&self.api).is_ok_and(|requirement| requirement.matches(contract))

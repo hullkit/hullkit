@@ -1,0 +1,9 @@
+[package]
+name = "host"
+version = "0.0.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+wasmtime = "=51.0.0"
+wasmtime-wasi = "=51.0.0"
