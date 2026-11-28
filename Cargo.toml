@@ -1,0 +1,48 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# The prototype is a separate, self-contained workspace with its own lockfile.
+exclude = ["prototype"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# MSRV policy (docs/spec.md, Versioning): latest stable minus two releases.
+rust-version = "1.98"
+license = "MIT"
+repository = "https://github.com/hullkit/hullkit"
+homepage = "https://github.com/hullkit"
+# Nothing is published from this workspace until the release process exists.
+publish = false
+
+# Lint policy: docs/rust-guidelines.md, "Lints and formatting".
+# Every member opts in with `[lints] workspace = true`, except hullkit-alloc-counter,
+# which repeats this table with `unsafe_code = "deny"` (see its Cargo.toml). Keep the two in sync.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+# The heap guardrails in clippy.toml apply only to strict-heapless crates, which turn them on with
+# `#![deny(clippy::disallowed_macros, clippy::disallowed_types)]`. `all = deny` would otherwise
+# forbid Vec, String and format! in every crate, including the ones allowed to allocate.
+disallowed_macros = "allow"
+disallowed_types = "allow"
+
+[profile.release]
+overflow-checks = true
+
+# Optimized build with debug assertions and overflow checks, for CI test runs.
+[profile.release-assertions]
+inherits = "release"
+debug-assertions = true
+overflow-checks = true

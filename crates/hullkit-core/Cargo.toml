@@ -1,0 +1,13 @@
+[package]
+name = "hullkit-core"
+description = "The library CLI authors build a Hullkit host with: config, plugin registry, command routing, hooks and the run entry point."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
