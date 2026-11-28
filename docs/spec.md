@@ -511,7 +511,7 @@ The budgets keep the main benefit of moving off Node: a plugin command should st
 | Install, excluding download | ≤ 500 ms | 70 ms | 158 KB plugin, including precompile |
 | Host binary, default extensions | ≤ 25 MB | 19.0 MB | Prototype built without LTO or size optimization |
 | Rust "hello" plugin | ≤ 1 MB | 158 KB | Preview-1 module; component size to be measured |
-| TypeScript and Python "hello" plugins | Component ≤ 25 MB; install ≤ 8 s; precompiled cache ≤ 48 MB; peak memory ≤ 48 MB; cold start ≤ 10 ms p90 | TypeScript 12.0 MB, 5.1 to 5.3 s, 34 MB, 32 MB, 4.2 ms p90; Python 18.3 MB, 3.5 s, 33 MB, 29 MB, 8.4 ms p90 | Proposed from the [language experiment](../experiments/language-components/README.md); the 500 ms install budget applies to Rust plugins. Hosts show progress while precompiling |
+| TypeScript and Python "hello" plugins | Component ≤ 25 MB; install ≤ 8 s; precompiled cache ≤ 48 MB; peak memory ≤ 48 MB; cold start ≤ 10 ms p90 | TypeScript 12.0 MB, 5.1 to 5.3 s, 34 MB, 32 MB, 4.2 ms p90; Python 18.3 MB, 3.5 s, 33 MB, 29 MB, 8.4 ms p90 | Approved at gate 0, from the [language experiment](../experiments/language-components/README.md); the 500 ms install budget applies to Rust plugins. Hosts show progress while precompiling |
 
 All prototype numbers are medians or p90s from Linux x86\_64 on a 4-core Xeon. CI enforces the budgets on fixed hardware so results are comparable over time.
 
@@ -539,6 +539,8 @@ flowchart TB
 *Delivery roadmap: 6 milestones, 6 gates.*
 
 The contract is built and approved before the code that depends on it, and the security and conformance suites gate the middle milestones, so the 1.0 freeze in milestone 5 commits to a contract that has already been tested by every SDK.
+
+**Gate 0 passed on 2026-11-28.** Approved: the `hullkit:plugin` contract stays at 0.x until the milestone 5 freeze; the manifest's `api` range is advisory and the import check is the only install gate; the reserved flags (`help`, `json`, `version` and `-h`); and the TypeScript and Python budgets proposed from the milestone 0 experiment (component at most 25 MB, install at most 8 s, precompiled cache at most 48 MB, peak memory at most 48 MB, cold start at most 10 ms at p90). Milestone 1 has started.
 
 ## Risks and decisions
 
