@@ -92,6 +92,11 @@ version = "0.1.0"
 [[package]]
 name = "hullkit-parser"
 version = "0.1.0"
+dependencies = [
+ "hullkit-manifest",
+ "serde_json",
+ "thiserror",
+]
 
 [[package]]
 name = "hullkit-permissions"
