@@ -159,7 +159,7 @@ Not provided in 1.0: `wasi:sockets` (raw TCP/UDP), spawning other plugins' comma
 
 **How portability is guaranteed**
 
-1. **Imports are the compatibility check.** At install the host reads the component's import list. Every import must match an interface and version the host provides, or install fails and names what is missing.
+1. **Imports are the compatibility check.** At install the host reads the component's import list. Every import must match an interface and version the host provides, or install fails and names what is missing. This import check, done with wasmtime's `instantiate_pre` before any plugin code runs, is the only compatibility gate. The manifest's `api` range is advisory (decided 2026-11-28).
 2. **The contract follows semver.** Minor versions only add interfaces or functions; a host providing `hullkit:plugin@1.4` accepts plugins built for 1.0 to 1.4. Breaking changes need a new major version. Until milestone 5 freezes 1.0, drafts are versioned `0.x` (the first is `0.1.0`), and a `0.x` minor release may still change existing interfaces.
 3. **Hosts can add CLI-specific interfaces.** A CLI author may provide their own WIT package (for example `acme:cli/auth@1`). Plugins that import it install only on hosts providing it, and the manifest's `requires` field states it so registries can filter.
 4. **Old modules are converted, not supported.** WASI preview 1 modules, like the prototype's, are not accepted at runtime; `hullkit build` wraps them with the standard preview-1 adapter into a component.
@@ -180,7 +180,7 @@ A published plugin is one `.wasm` component file. Its manifest is embedded in a 
 | `schema` | yes | Manifest schema version, `1` |
 | `name`, `publisher`, `version` | yes | Identity; `version` is semver |
 | `description`, `license`, `repository`, `homepage` | `description` yes | Shown in `plugins inspect` and registries; `license` is an SPDX id |
-| `api` | yes | Contract range, for example `^1.2` |
+| `api` | yes | Contract range, for example `^1.2`. Advisory: registries filter by it and error messages cite it, but installs are decided by the import check |
 | `requires` | no | Extra host interfaces with versions, for example `acme:cli/auth@^1` |
 | `targets` | no | Advisory only: CLI ids the plugin was designed for, used as a registry search hint. It never blocks install, so the plugin still installs on any Hullkit host |
 | `commands` | yes, at least one | See below |
@@ -461,8 +461,9 @@ A plugin keeps working on every host whose contract version is the same major an
 
 **Rules**
 
-- **Install-time check.** A plugin needing contract 1.5 on a host providing 1.3 fails to install with "requires CLI support for hullkit:plugin 1.5; update the CLI". It never fails later at run time.
-- **Two majors side by side.** After contract 2.0 ships, hosts keep linking 1.x as well for at least 12 months, so existing plugins keep running.
+- **Install-time check.** The host type-checks the plugin's imports against what it provides, before any plugin code runs. Compatibility is per function the plugin actually imports: a plugin built against contract 1.5 that uses only 1.3 functions installs on a 1.3 host ([experiment](../experiments/version-linking/README.md), case 13). When the check fails, the error names the missing interface and function and, if the plugin's `api` range excludes the host's contract version, adds "built for hullkit:plugin 1.5; this CLI provides 1.3; update the CLI". A plugin never fails later at run time for version reasons.
+- **`api` is advisory.** Registries use it to filter plugins by CLI contract version and errors cite it, but it never refuses an install on its own.
+- **Two majors side by side.** After contract 2.0 ships, hosts keep linking 1.x as well for at least 12 months, so existing plugins keep running. wasmtime supports this with one linker definition per major ([experiment](../experiments/version-linking/README.md)).
 - **Deprecation before removal.** A function or interface is deprecated in a minor release, `hullkit validate` warns plugins that import it, and removal waits for the next major.
 - **WIT records cannot grow.** Adding a field to a record breaks existing plugins, so new data means a new function version, for example `run-v2` alongside `run`.
 - **WASI.** The contract pins WASI 0.2.x. Adopting WASI 0.3 (native async) is planned as contract 2.0, once WASI 0.3 is stable in wasmtime and in the tier 1 toolchains.
@@ -547,7 +548,7 @@ The biggest technical unknowns are how big and how slow TypeScript and Python pl
 | --- | --- | --- |
 | Someone registers the name first. "Hullkit" was free on crates.io, npm, PyPI and as a GitHub login on 2026-11-28 | A rename after release breaks every install and import | GitHub org registered. The `@hullkit` npm scope is taken, so npm uses unscoped `hullkit`, `hullkit-sdk` and `create-hullkit`. Still to register: crates, PyPI names, a domain and Docker Hub |
 | TypeScript and Python components embed a runtime: measured at 12 to 18 MB, 3.5 to 5.3 s to install, 3 to 5 ms to start | Larger downloads, slower installs, more disk and memory; command latency is fine | Per-language budgets; progress during install; open question whether plugins can share one runtime |
-| wasmtime may not link a 1.2 import against a 1.4 export without help | Breaks the contract's semver promise | Milestone 0 spike; fall back to the host linking every released minor |
+| ~~wasmtime may not link a 1.2 import against a 1.4 export without help~~ Resolved: the [version-linking experiment](../experiments/version-linking/README.md) showed wasmtime 51 links semver-compatible versions in both directions and refuses incompatible ones at install | None | None needed: one linker definition per compatible line |
 | wasmtime releases a new major version monthly | Upgrade churn for host packages | Pin per release and upgrade on a schedule; caches invalidate on their own |
 | `exec:` grants are broad: `git` or `sh` can do almost anything | Sandbox bypass with user consent | High-risk label, subcommand scoping, organization policy can forbid it |
 | Few plugins exist at launch | Slow adoption | Strong templates in four languages; ship common needs as core extensions |

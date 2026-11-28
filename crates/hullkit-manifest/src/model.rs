@@ -32,7 +32,7 @@ pub struct Manifest {
     /// The project homepage URL (`https://`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub homepage: Option<String>,
-    /// The `hullkit:plugin` contract versions the plugin works with, as a semver requirement such as `^0.1`.
+    /// The `hullkit:plugin` contract versions the plugin was built for, as a semver requirement such as `^0.1`. Advisory: registries filter by it and errors cite it, but installs are decided by checking the plugin's imports.
     pub api: String,
     /// Extra host interfaces the plugin imports, as `<namespace>:<package>/<interface>@<requirement>`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
