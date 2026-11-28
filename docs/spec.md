@@ -432,15 +432,16 @@ One developer CLI, `hullkit`, serves both audiences, as the `oclif` CLI does: CL
 3. Idiomatic access to host interfaces: output, prompts, config, secrets and process. HTTP goes through the language's normal client over `wasi:http`.
 4. Errors that map to the contract's structured error (message, code, exit code, suggestions).
 5. A test helper wrapping `hullkit-test`, and API docs generated from the same WIT.
+6. Builds against the oldest contract minor the plugin needs. TypeScript and Python components import every function of an interface they use, so building against a newer minor than necessary stops a plugin installing on older hosts ([experiment](../experiments/language-components/README.md)).
 
 **Language support**
 
 | Language | Toolchain | Tier at 1.0 | Notes |
 | --- | --- | --- | --- |
 | Rust | `cargo-component`, `wit-bindgen` | 1 | Reference SDK; the prototype was Rust |
-| TypeScript / JavaScript | `jco` with ComponentizeJS | 1 | Embeds a JS engine, so components are larger; size and start time to be measured in milestone 3 |
+| TypeScript / JavaScript | `jco` with ComponentizeJS | 1 | Embeds a JS engine: a minimal plugin is 12 MB, precompiles in about 5 s at install, and starts in 3 ms ([experiment](../experiments/language-components/README.md)) |
 | Go | TinyGo with `wit-bindgen-go` | 2 | Subset of the Go standard library |
-| Python | `componentize-py` | 2 | Embeds an interpreter; size and start time to be measured |
+| Python | `componentize-py` | 2 | Embeds an interpreter: a minimal plugin is 18 MB, precompiles in about 3.5 s at install, and starts in 5 ms ([experiment](../experiments/language-components/README.md)) |
 | C / C++ | `wit-bindgen` C generator | community | Raw bindings only, no SDK layer |
 
 Tier 1 languages are released with each contract version and covered by the full conformance suite. Tier 2 languages may trail by one minor contract version.
@@ -509,7 +510,7 @@ The budgets keep the main benefit of moving off Node: a plugin command should st
 | Install, excluding download | ≤ 500 ms | 70 ms | 158 KB plugin, including precompile |
 | Host binary, default extensions | ≤ 25 MB | 19.0 MB | Prototype built without LTO or size optimization |
 | Rust "hello" plugin | ≤ 1 MB | 158 KB | Preview-1 module; component size to be measured |
-| TypeScript and Python "hello" plugins | Set after measurement | not measured | Milestone 3 |
+| TypeScript and Python "hello" plugins | Component ≤ 25 MB; install ≤ 8 s; precompiled cache ≤ 48 MB; peak memory ≤ 48 MB; cold start ≤ 10 ms p90 | TypeScript 12.0 MB, 5.1 to 5.3 s, 34 MB, 32 MB, 4.2 ms p90; Python 18.3 MB, 3.5 s, 33 MB, 29 MB, 8.4 ms p90 | Proposed from the [language experiment](../experiments/language-components/README.md); the 500 ms install budget applies to Rust plugins. Hosts show progress while precompiling |
 
 All prototype numbers are medians or p90s from Linux x86\_64 on a 4-core Xeon. CI enforces the budgets on fixed hardware so results are comparable over time.
 
@@ -545,7 +546,7 @@ The biggest technical unknowns are how big and how slow TypeScript and Python pl
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | Someone registers the name first. "Hullkit" was free on crates.io, npm, PyPI and as a GitHub login on 2026-11-28 | A rename after release breaks every install and import | GitHub org registered. The `@hullkit` npm scope is taken, so npm uses unscoped `hullkit`, `hullkit-sdk` and `create-hullkit`. Still to register: crates, PyPI names, a domain and Docker Hub |
-| TypeScript and Python components embed a runtime, so they may be large or slow to start | Slower commands from those plugins | Tier 2 if needed; measure in milestone 3; per-language budgets |
+| TypeScript and Python components embed a runtime: measured at 12 to 18 MB, 3.5 to 5.3 s to install, 3 to 5 ms to start | Larger downloads, slower installs, more disk and memory; command latency is fine | Per-language budgets; progress during install; open question whether plugins can share one runtime |
 | wasmtime may not link a 1.2 import against a 1.4 export without help | Breaks the contract's semver promise | Milestone 0 spike; fall back to the host linking every released minor |
 | wasmtime releases a new major version monthly | Upgrade churn for host packages | Pin per release and upgrade on a schedule; caches invalidate on their own |
 | `exec:` grants are broad: `git` or `sh` can do almost anything | Sandbox bypass with user consent | High-risk label, subcommand scoping, organization policy can forbid it |

@@ -52,12 +52,15 @@ variants = ["rust-1.0.0", "ts-1.0.0", "ts-min-1.0.0", "python-1.0.0"]
 builds = dict(line.split() for line in open("out/build-times"))
 
 print("## Size and build\n")
-print("| Plugin | Build time (s) | Component (MB) | Precompile at install (ms) | Precompiled cache (MB) |")
+print("| Plugin | Build time (s) | Component (MB) | Precompile at install, median of 3 (ms) | Precompiled cache (MB) |")
 print("| --- | --- | --- | --- | --- |")
 for v in variants:
-    out = subprocess.run([host, "precompile", f"out/{v}.wasm", f"out/{v}.cwasm"], capture_output=True, text=True, check=True).stdout
-    fields = dict(kv.split("=") for kv in out.split())
-    print(f"| {v} | {float(builds[v]):.1f} | {os.path.getsize(f'out/{v}.wasm')/1e6:.2f} | {fields['compile_ms']} | {int(fields['cwasm_bytes'])/1e6:.2f} |")
+    times = []
+    for _ in range(3):
+        out = subprocess.run([host, "precompile", f"out/{v}.wasm", f"out/{v}.cwasm"], capture_output=True, text=True, check=True).stdout
+        fields = dict(kv.split("=") for kv in out.split())
+        times.append(float(fields["compile_ms"]))
+    print(f"| {v} | {float(builds[v]):.1f} | {os.path.getsize(f'out/{v}.wasm')/1e6:.2f} | {statistics.median(times):.0f} | {int(fields['cwasm_bytes'])/1e6:.2f} |")
 
 runs = {v: [] for v in variants}
 for _ in range(20):
@@ -72,11 +75,12 @@ def med(v, k):
     return statistics.median(r[k] for r in runs[v])
 
 print("\n## Cold start from the precompiled cache (median of 20 runs, one process each)\n")
-print("| Plugin | Load cache (ms) | Instantiate (ms) | First call (ms) | Total (ms) | Peak RSS (MB) |")
-print("| --- | --- | --- | --- | --- | --- |")
+print("| Plugin | Load cache (ms) | Instantiate (ms) | First call (ms) | Total, median (ms) | Total, p90 (ms) | Peak RSS (MB) |")
+print("| --- | --- | --- | --- | --- | --- | --- |")
 for v in variants:
-    total = statistics.median(r["load_ms"] + r["instantiate_ms"] + r["call_ms"] for r in runs[v])
-    print(f"| {v} | {med(v,'load_ms'):.2f} | {med(v,'instantiate_ms'):.2f} | {med(v,'call_ms'):.2f} | {total:.2f} | {med(v,'peak_rss_kb')/1024:.1f} |")
+    totals = sorted(r["load_ms"] + r["instantiate_ms"] + r["call_ms"] for r in runs[v])
+    p90 = totals[int(len(totals) * 0.9) - 1]
+    print(f"| {v} | {med(v,'load_ms'):.2f} | {med(v,'instantiate_ms'):.2f} | {med(v,'call_ms'):.2f} | {statistics.median(totals):.2f} | {p90:.2f} | {med(v,'peak_rss_kb')/1024:.1f} |")
 
 print("\n## Per-function imports: built against 1.1.0 without calling `shout`, installed on a 1.0.0 host\n")
 print("| Plugin | Result |")
