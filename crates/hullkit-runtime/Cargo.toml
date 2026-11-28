@@ -1,0 +1,13 @@
+[package]
+name = "hullkit-runtime"
+description = "Embeds wasmtime: engine configuration, precompile cache, WASI context from grants, host interfaces and limits."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

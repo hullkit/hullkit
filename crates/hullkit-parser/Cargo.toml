@@ -1,0 +1,13 @@
+[package]
+name = "hullkit-parser"
+description = "Parses command-line flags and arguments from the declarations in plugin manifests."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
