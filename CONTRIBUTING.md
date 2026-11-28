@@ -5,9 +5,24 @@ Thanks for helping. Hullkit is at the design and prototype stage; the plan is in
 ## Pull requests
 
 1. Create a branch from `main`.
-2. Make your change, with tests where it changes behavior.
-3. Open a pull request. Its title must follow the commit format below, because pull requests are squash-merged and the title becomes the commit on `main`.
-4. CI checks every commit message in the pull request and the pull request title.
+2. Make your change, with tests where it changes behavior, following [`docs/rust-guidelines.md`](docs/rust-guidelines.md).
+3. Run the checks below before you push.
+4. Open a pull request. Its title must follow the commit format below, because pull requests are squash-merged and the title becomes the commit on `main`.
+5. CI checks every commit message in the pull request and the pull request title, and runs the checks in the [CI baseline](docs/rust-guidelines.md#ci-baseline).
+
+### Checks before you push
+
+```bash
+cargo fmt --all -- --check
+```
+
+```bash
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+```
+
+```bash
+cargo test --workspace --locked
+```
 
 Changes to the plugin contract (`hullkit-wit`) or the manifest schema need approval from both the host and SDK owners, and must land with matching SDK and conformance updates in the same pull request.
 

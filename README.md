@@ -9,7 +9,23 @@ Hullkit is a Rust framework for building command-line tools that users extend wi
 | Path | What |
 | --- | --- |
 | [`docs/spec.md`](docs/spec.md) | The framework spec: packages, plugin contract, manifest, host runtime, permissions, hooks, distribution, versioning, testing, budgets and delivery plan |
+| [`docs/rust-guidelines.md`](docs/rust-guidelines.md) | The Rust engineering rules every crate follows |
+| [`crates/`](crates/) | The Cargo workspace: one crate per package in the spec. Only `hullkit-permissions` has real code so far; the rest are documented placeholders for their milestone |
 | [`prototype/`](prototype/) | A working prototype of a host with permission-gated WASM plugins, with 31 end-to-end checks |
+
+## Build and test
+
+The toolchain is pinned in `rust-toolchain.toml`, so `rustup` installs the right version on first use.
+
+```bash
+cargo test --workspace
+```
+
+```bash
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+The full list of checks CI runs is in [`docs/rust-guidelines.md`](docs/rust-guidelines.md#ci-baseline).
 
 ## Try the prototype
 
