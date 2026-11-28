@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "name": "deploy",
+  "publisher": "acme",
+  "version": "1.4.0",
+  "description": "Deploy Acme services from the command line.",
+  "license": "MIT OR Apache-2.0",
+  "repository": "https://github.com/acme/hullkit-deploy",
+  "homepage": "https://acme.dev/deploy",
+  "api": "^0.1",
+  "requires": ["acme:cli/auth@^1.2"],
+  "targets": ["acme"],
+  "commands": [
+    {
+      "id": "deploy",
+      "summary": "Deploy the current project",
+      "description": "Builds the project and deploys it to the chosen environment.",
+      "examples": [
+        { "command": "acme deploy --env prod", "description": "Deploy to production" }
+      ],
+      "aliases": ["ship"],
+      "json": true,
+      "flags": [
+        {
+          "name": "env",
+          "char": "e",
+          "type": "enum",
+          "summary": "Target environment",
+          "options": ["dev", "staging", "prod"],
+          "default": "dev",
+          "env": "ACME_ENV"
+        },
+        { "name": "dry-run", "type": "boolean", "summary": "Show what would change", "allow-no": true },
+        { "name": "timeout", "type": "duration", "summary": "Give up after this long", "default": 300000 },
+        { "name": "tag", "type": "string", "summary": "Image tags", "multiple": true, "default": ["latest"] },
+        { "name": "replicas", "type": "integer", "summary": "Instance count", "exclusive": ["dry-run"] },
+        {
+          "name": "region",
+          "type": "string",
+          "summary": "Region override",
+          "depends-on": ["env"],
+          "help-group": "Advanced",
+          "hidden": true
+        }
+      ],
+      "args": [
+        { "name": "service", "type": "string", "summary": "Service to deploy", "required": true },
+        { "name": "files", "type": "path", "summary": "Extra files to include", "multiple": true }
+      ]
+    },
+    {
+      "id": "deploy:status",
+      "summary": "Show deployment status",
+      "state": "beta",
+      "strict": false
+    },
+    {
+      "id": "deploy:legacy",
+      "summary": "Old deployment flow",
+      "state": "deprecated",
+      "deprecation-message": "Use `acme deploy` instead.",
+      "hidden": true
+    }
+  ],
+  "topics": [{ "name": "deploy", "description": "Deploy and inspect services" }],
+  "hooks": [
+    { "event": "prerun", "commands": ["deploy:*"] },
+    { "event": "command-not-found" },
+    { "event": "custom:release-published" }
+  ],
+  "permissions": [
+    { "permission": "net:api.acme.dev", "reason": "Calls the Acme deploy API" },
+    { "permission": "exec:git:rev-parse", "reason": "Reads the current commit to tag the release" },
+    { "permission": "secret:acme-token", "reason": "Stores your Acme API token", "optional": true },
+    { "permission": "fs:read:$CWD", "reason": "Reads the project to build it" }
+  ],
+  "limits": { "memory-mb": 128, "time-ms": 60000 }
+}
