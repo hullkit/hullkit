@@ -169,7 +169,7 @@ Not provided in 1.0: `wasi:sockets` (raw TCP/UDP), spawning other plugins' comma
 
 ## Plugin package format and manifest
 
-A published plugin is one `.wasm` component file. Its manifest is embedded in a `hullkit:manifest` custom section as JSON. Hosts, registries and tools read the manifest without executing any plugin code. Plugin authors never write the manifest by hand: the SDK generates it from command and flag declarations in code, and `hullkit build` embeds and validates it.
+A published plugin is one `.wasm` component file. Its manifest is embedded in a `hullkit:manifest` custom section as JSON. Hosts, registries and tools read the manifest without executing any plugin code. Plugin authors never write the manifest by hand: the SDK generates it from command and flag declarations in code, and `hullkit build` embeds and validates it. The Rust types, the validation rules and a JSON Schema (`schema/manifest.schema.json`, for editors) live in [`crates/hullkit-manifest`](../crates/hullkit-manifest/).
 
 **Identity.** A plugin's full name is `<publisher>/<name>` (for example `acme/deploy`), unique within a registry. A CLI may set a `plugin-prefix` so users can type a short name: `deploy` resolves to `acme/plugin-deploy`, as oclif's `scope` and `pluginPrefix` do.
 
@@ -189,9 +189,9 @@ A published plugin is one `.wasm` component file. Its manifest is embedded in a 
 | `permissions` | no | Each entry: the permission, a `reason` shown at consent (required), and `optional` (default false) |
 | `limits` | no | Requested memory and time limits; the host caps them by policy |
 
-**Command entries** carry `id` (topics joined by `:`), `summary`, `description`, `examples`, `aliases`, `hidden`, `state` (`beta` or `deprecated`, with a message), `strict` (reject unknown args), `json` (supports `--json`), `flags` and `args`.
+**Command entries** carry `id` (topics joined by `:`), `summary`, `description`, `examples`, `aliases`, `hidden`, `state` (`stable`, `beta` or `deprecated`), `deprecation-message` (required when deprecated), `strict` (reject unknown args), `json` (supports `--json`), `flags` and `args`.
 
-**Flag entries** carry `name`, `char`, `type`, `summary`, `required`, `multiple`, `default`, `options`, `env` (an env var that can supply the value), `exclusive`, `depends-on`, `allow-no` (adds `--no-<flag>`), `help-group` and `hidden`. Types are `boolean`, `string`, `integer`, `float`, `enum`, `path`, `url` and `duration`. **Arg entries** carry `name`, `type`, `required`, `multiple`, `default` and `options`.
+**Flag entries** carry `name`, `char`, `type`, `summary`, `required`, `multiple`, `default`, `options`, `env` (an env var that can supply the value), `exclusive`, `depends-on`, `allow-no` (adds `--no-<flag>`), `help-group` and `hidden`. Types are `boolean`, `string`, `integer`, `float`, `enum`, `path`, `url` and `duration`. **Arg entries** carry `name`, `type`, `summary`, `required`, `multiple`, `default` and `options`. JSON keys are kebab-case, and unknown keys are rejected so a typo fails instead of being ignored.
 
 **Validation rules** (applied by `hullkit build`, registries and hosts alike)
 
@@ -200,6 +200,12 @@ A published plugin is one `.wasm` component file. Its manifest is embedded in a 
 - Flag names, short chars and aliases are unique within a command; `exclusive` and `depends-on` name real flags.
 - The manifest is at most 256 KiB, and there is exactly one `hullkit:manifest` section.
 - Flag defaults are static values. Defaults computed at runtime, oclif's dynamic help, are not supported in 1.0.
+- Defaults match their type (an array for `multiple`; durations in milliseconds) and must be one of `options` when options are given. `enum` values must list options; only `string` and `enum` may have them. A required flag or argument has no default.
+- `--help`, `--json`, `--version` and `-h` are provided by the host on every command and cannot be declared. Boolean flags cannot be required or repeated, and only boolean flags may use `allow-no`.
+- Command ids and aliases share one namespace and must each be unique. Required arguments come before optional ones, only the last argument may be `multiple`, and arguments cannot be boolean.
+- Hook events are `init`, `prerun`, `postrun`, `finally`, `command-not-found`, `update` or `custom:<name>`. Only `prerun`, `postrun` and `finally` may be limited to command patterns (`*`, an id, or an id ending in `:*`).
+- `requires` entries are `<namespace>:<package>/<interface>@<requirement>`; the `hullkit:plugin` contract itself is declared only with `api`.
+- Validation reports every violation with its JSON path, not just the first.
 
 The SDK must place the manifest only in the custom section. The prototype's macro also left a second copy in the data section, which wastes space and could confuse tools that scan the binary.
 

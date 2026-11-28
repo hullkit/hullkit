@@ -1,0 +1,513 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Manifest",
+  "description": "A Hullkit plugin manifest, stored as JSON in the `hullkit:manifest` custom section of the plugin's WebAssembly component.",
+  "type": "object",
+  "properties": {
+    "api": {
+      "description": "The `hullkit:plugin` contract versions the plugin works with, as a semver requirement such as `^0.1`.",
+      "type": "string"
+    },
+    "commands": {
+      "description": "The plugin's commands. At least one.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Command"
+      }
+    },
+    "description": {
+      "description": "One or two sentences shown in `plugins inspect` and registries.",
+      "type": "string"
+    },
+    "homepage": {
+      "description": "The project homepage URL (`https://`).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "hooks": {
+      "description": "The lifecycle events the plugin handles.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/HookSubscription"
+      }
+    },
+    "license": {
+      "description": "An SPDX license expression, such as `MIT` or `MIT OR Apache-2.0`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "limits": {
+      "description": "Requested memory and time limits; the host caps them by policy.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Limits"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "name": {
+      "description": "The plugin's name, unique within its publisher: lowercase letters, digits and `-`.",
+      "type": "string"
+    },
+    "permissions": {
+      "description": "The permissions the plugin asks for, each with the reason shown at consent.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PermissionRequest"
+      }
+    },
+    "publisher": {
+      "description": "The publisher's name: lowercase letters, digits and `-`. The full name is `<publisher>/<name>`.",
+      "type": "string"
+    },
+    "repository": {
+      "description": "The source repository URL (`https://`).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "requires": {
+      "description": "Extra host interfaces the plugin imports, as `<namespace>:<package>/<interface>@<requirement>`.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "schema": {
+      "description": "Manifest schema version. Must be 1.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "targets": {
+      "description": "Advisory only: CLI ids the plugin was designed for. Registries use it as a search hint; installs never check it.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "topics": {
+      "description": "Topic descriptions for help.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Topic"
+      }
+    },
+    "version": {
+      "description": "The plugin's semver version, such as `1.4.0`.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "name",
+    "publisher",
+    "version",
+    "description",
+    "api",
+    "commands"
+  ],
+  "$defs": {
+    "Arg": {
+      "description": "A positional argument.",
+      "type": "object",
+      "properties": {
+        "default": {
+          "description": "A static default, matching `type` (an array when `multiple`)."
+        },
+        "multiple": {
+          "description": "The argument takes every remaining value. Only the last argument may be multiple.",
+          "type": "boolean",
+          "default": false
+        },
+        "name": {
+          "description": "The argument's name: lowercase letters, digits and `-`.",
+          "type": "string"
+        },
+        "options": {
+          "description": "Allowed values. Required for `enum`; allowed for `string`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required": {
+          "description": "The argument must be given. Required arguments come before optional ones.",
+          "type": "boolean",
+          "default": false
+        },
+        "summary": {
+          "description": "One line shown in help.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "description": "The value type.",
+          "$ref": "#/$defs/ValueType"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type"
+      ]
+    },
+    "Command": {
+      "description": "One command.",
+      "type": "object",
+      "properties": {
+        "aliases": {
+          "description": "Other ids that run this command.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "args": {
+          "description": "The command's positional arguments, in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Arg"
+          }
+        },
+        "deprecation-message": {
+          "description": "Required when `state` is `deprecated`: what to use instead. Shown by help and when the command runs.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "description": "Longer help text.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "examples": {
+          "description": "Usage examples shown in help.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Example"
+          }
+        },
+        "flags": {
+          "description": "The command's flags.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Flag"
+          }
+        },
+        "hidden": {
+          "description": "Leave the command out of help and completion.",
+          "type": "boolean",
+          "default": false
+        },
+        "id": {
+          "description": "The command id: segments of lowercase letters, digits and `-`, topics joined by `:`, such as `deploy:status`.",
+          "type": "string"
+        },
+        "json": {
+          "description": "The command supports `--json` output.",
+          "type": "boolean",
+          "default": false
+        },
+        "state": {
+          "description": "Whether the command is stable, beta or deprecated.",
+          "$ref": "#/$defs/CommandState",
+          "default": "stable"
+        },
+        "strict": {
+          "description": "Reject arguments beyond the declared `args`. Defaults to true.",
+          "type": "boolean",
+          "default": true
+        },
+        "summary": {
+          "description": "One line shown in command lists.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "summary"
+      ]
+    },
+    "CommandState": {
+      "description": "A command's stability.",
+      "oneOf": [
+        {
+          "description": "Stable (the default).",
+          "type": "string",
+          "const": "stable"
+        },
+        {
+          "description": "Usable, but may change; help marks it.",
+          "type": "string",
+          "const": "beta"
+        },
+        {
+          "description": "Scheduled for removal; `deprecation-message` says what to use instead.",
+          "type": "string",
+          "const": "deprecated"
+        }
+      ]
+    },
+    "Example": {
+      "description": "A usage example.",
+      "type": "object",
+      "properties": {
+        "command": {
+          "description": "The command line, such as `acme deploy --env prod`.",
+          "type": "string"
+        },
+        "description": {
+          "description": "What the example does.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "command"
+      ]
+    },
+    "Flag": {
+      "description": "A flag.",
+      "type": "object",
+      "properties": {
+        "allow-no": {
+          "description": "For `boolean` flags: also accept `--no-<name>`.",
+          "type": "boolean",
+          "default": false
+        },
+        "char": {
+          "description": "A one-letter short name, such as `e` for `-e`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1,
+          "minLength": 1
+        },
+        "default": {
+          "description": "A static default, matching `type` (an array when `multiple`). Durations are in milliseconds."
+        },
+        "depends-on": {
+          "description": "Flags that must be given with this one.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "env": {
+          "description": "An environment variable that supplies the value when the flag is not given.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exclusive": {
+          "description": "Flags that cannot be combined with this one.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "help-group": {
+          "description": "A heading to group the flag under in help.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hidden": {
+          "description": "Leave the flag out of help.",
+          "type": "boolean",
+          "default": false
+        },
+        "multiple": {
+          "description": "The flag may be given more than once.",
+          "type": "boolean",
+          "default": false
+        },
+        "name": {
+          "description": "The long name, without dashes: lowercase letters, digits and `-`.",
+          "type": "string"
+        },
+        "options": {
+          "description": "Allowed values. Required for `enum`; allowed for `string`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required": {
+          "description": "The flag must be given.",
+          "type": "boolean",
+          "default": false
+        },
+        "summary": {
+          "description": "One line shown in help.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The value type.",
+          "$ref": "#/$defs/ValueType"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type",
+        "summary"
+      ]
+    },
+    "HookSubscription": {
+      "description": "A lifecycle event the plugin handles.",
+      "type": "object",
+      "properties": {
+        "commands": {
+          "description": "For `prerun`, `postrun` and `finally`: only these commands, such as `deploy:*`. Empty means every command, which loads the plugin on every run.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "event": {
+          "description": "`init`, `prerun`, `postrun`, `finally`, `command-not-found`, `update`, or `custom:<name>`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "event"
+      ]
+    },
+    "Limits": {
+      "description": "Requested resource limits.",
+      "type": "object",
+      "properties": {
+        "memory-mb": {
+          "description": "Memory limit in MiB.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "time-ms": {
+          "description": "Time limit per command in milliseconds.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "PermissionRequest": {
+      "description": "A permission the plugin asks for.",
+      "type": "object",
+      "properties": {
+        "optional": {
+          "description": "The plugin still works, with less functionality, if the user declines it.",
+          "type": "boolean",
+          "default": false
+        },
+        "permission": {
+          "description": "The permission, such as `net:api.example.com` (see the permission grammar in the spec).",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why the plugin needs it, shown at consent. At most 200 characters.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "permission",
+        "reason"
+      ]
+    },
+    "Topic": {
+      "description": "A topic description for help.",
+      "type": "object",
+      "properties": {
+        "description": {
+          "description": "One line shown in help.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The topic: segments joined by `:`, such as `deploy` or `deploy:env`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "description"
+      ]
+    },
+    "ValueType": {
+      "description": "The type of a flag or argument value. The host parses and validates values before the plugin runs.",
+      "oneOf": [
+        {
+          "description": "`true` or `false`; a flag without a value.",
+          "type": "string",
+          "const": "boolean"
+        },
+        {
+          "description": "Any text.",
+          "type": "string",
+          "const": "string"
+        },
+        {
+          "description": "A signed 64-bit integer.",
+          "type": "string",
+          "const": "integer"
+        },
+        {
+          "description": "A 64-bit float.",
+          "type": "string",
+          "const": "float"
+        },
+        {
+          "description": "One of `options`.",
+          "type": "string",
+          "const": "enum"
+        },
+        {
+          "description": "A file system path.",
+          "type": "string",
+          "const": "path"
+        },
+        {
+          "description": "A URL.",
+          "type": "string",
+          "const": "url"
+        },
+        {
+          "description": "A duration such as `30s` or `5m`; delivered in milliseconds. Defaults are given in milliseconds.",
+          "type": "string",
+          "const": "duration"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,3 @@
+# Check out text files with LF line endings on every platform, so generated files and embedded
+# sources (such as the WIT package and the manifest JSON Schema) are byte-identical everywhere.
+* text=auto eol=lf
