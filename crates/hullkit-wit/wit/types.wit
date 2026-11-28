@@ -1,0 +1,78 @@
+package hullkit:plugin@0.1.0;
+
+/// Types shared by the commands and hooks interfaces.
+interface types {
+    /// A flag or argument value, already parsed and validated by the host against the manifest.
+    variant value {
+        /// A `boolean` flag.
+        boolean(bool),
+        /// A `string`, `enum`, `path` or `url` flag or argument.
+        text(string),
+        /// An `integer` flag or argument.
+        integer(s64),
+        /// A `float` flag or argument.
+        float(f64),
+        /// A `duration` flag or argument, in milliseconds.
+        duration-ms(u64),
+    }
+
+    /// One flag as the user gave it. A `multiple` flag carries one value per occurrence; any other flag carries exactly one.
+    record %flag {
+        /// The flag's long name, without leading dashes.
+        name: string,
+        /// The values, in the order given on the command line.
+        values: list<value>,
+    }
+
+    /// One positional argument. A `multiple` argument carries every remaining value.
+    record arg {
+        /// The argument's name from the manifest.
+        name: string,
+        /// The values, in the order given on the command line.
+        values: list<value>,
+    }
+
+    /// Facts about the run that a command may adapt to.
+    record context {
+        /// The directory the command runs in, as the host sees it.
+        cwd: string,
+        /// Whether a person can answer prompts (stdin and stdout are terminals).
+        interactive: bool,
+        /// Whether output may use color.
+        color: bool,
+        /// Whether the user passed `--json`; send the result with `output.set-json-result`.
+        json: bool,
+        /// The CLI's binary name, for messages such as "run `<bin> login` first".
+        bin: string,
+        /// The CLI's version.
+        cli-version: string,
+        /// The topic separator the CLI uses in command ids: " " or ":".
+        topic-separator: string,
+    }
+
+    /// One run of a command.
+    record invocation {
+        /// The command id from the manifest, topics joined by `:`.
+        command: string,
+        /// Parsed flags, including defaults and values taken from environment variables.
+        %flags: list<%flag>,
+        /// Parsed positional arguments.
+        args: list<arg>,
+        /// The raw arguments after the command id, for commands that accept unparsed input.
+        argv: list<string>,
+        /// Facts about this run.
+        context: context,
+    }
+
+    /// A failure the host renders for the user.
+    record plugin-error {
+        /// The message shown to the user. An empty message prints nothing, for commands whose exit code is the answer.
+        message: string,
+        /// A stable, machine-readable code such as `not-logged-in`, shown with `--json`.
+        code: string,
+        /// The process exit code, 1 to 125. The host reserves 126 and above.
+        exit-code: u8,
+        /// Suggestions shown under the message, for example a command to run.
+        suggestions: list<string>,
+    }
+}

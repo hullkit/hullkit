@@ -1,0 +1,202 @@
+package hullkit:plugin@0.1.0;
+
+/// Terminal output that follows the CLI's theme, color setting and `--json` mode. Plain text can also be written to standard output through WASI.
+interface output {
+    /// Where text goes.
+    enum channel {
+        /// Standard output: results.
+        stdout,
+        /// Standard error: progress, warnings and diagnostics.
+        stderr,
+    }
+
+    /// A terminal color. The host maps it to the CLI's theme and drops it when color is off.
+    enum color {
+        black,
+        red,
+        green,
+        yellow,
+        blue,
+        magenta,
+        cyan,
+        white,
+    }
+
+    /// How text is styled. The host drops styles when color is off.
+    record style {
+        bold: bool,
+        dim: bool,
+        italic: bool,
+        underline: bool,
+        color: option<color>,
+    }
+
+    /// Writes text as is. The host adds no newline.
+    write: func(channel: channel, text: string);
+
+    /// Writes styled text. The host adds no newline.
+    write-styled: func(channel: channel, text: string, style: style);
+
+    /// Writes a table to standard output, aligned and styled by the host. Rows shorter than `headers` are padded.
+    table: func(headers: list<string>, rows: list<list<string>>);
+
+    /// Sets the command's JSON result. The host prints it when the user passed `--json` and passes it to `postrun` hooks. Fails if `json` is not valid JSON; the error describes why.
+    set-json-result: func(json: string) -> result<_, string>;
+
+    /// A progress spinner on standard error. It is removed when dropped.
+    resource spinner {
+        /// Starts a spinner with a message. Does nothing visible when output is not a terminal.
+        constructor(message: string);
+        /// Changes the message.
+        set-message: func(message: string);
+        /// Stops the spinner, optionally leaving a final message in its place.
+        finish: func(message: option<string>);
+    }
+}
+
+/// Questions to the user. Every prompt fails with `non-interactive` when no person can answer, so commands keep working in scripts and CI.
+interface prompt {
+    /// Why a prompt returned no answer.
+    enum prompt-error {
+        /// No terminal is attached, or the user passed a non-interactive flag.
+        non-interactive,
+        /// The user cancelled, for example with Ctrl-C.
+        cancelled,
+    }
+
+    /// Asks for a line of text, with an optional default.
+    text: func(message: string, default-value: option<string>) -> result<string, prompt-error>;
+
+    /// Asks for a secret without echoing it.
+    password: func(message: string) -> result<string, prompt-error>;
+
+    /// Asks a yes or no question.
+    confirm: func(message: string, default-value: bool) -> result<bool, prompt-error>;
+
+    /// Asks the user to pick one of `choices`. Returns the chosen index. Fails with `cancelled` if `choices` is empty.
+    select: func(message: string, choices: list<string>, default-index: option<u32>) -> result<u32, prompt-error>;
+}
+
+/// Leveled logging routed through the host's `--debug` setting and log files.
+interface log {
+    /// How important a message is.
+    enum level {
+        trace,
+        debug,
+        info,
+        warn,
+        error,
+    }
+
+    /// Records a message. The host decides whether to show or store it.
+    log: func(level: level, message: string);
+}
+
+/// Configuration: a private key-value store per plugin, and read access to CLI settings.
+interface config {
+    /// Why a configuration call failed.
+    variant config-error {
+        /// The plugin lacks the `config:<key>` permission this read needs. Carries the permission.
+        denied(string),
+        /// The key is empty, too long, or has characters outside `[A-Za-z0-9._-]`. Carries the key.
+        invalid-key(string),
+        /// The plugin's store is full. Carries the store's limit in bytes.
+        store-full(u64),
+        /// The store could not be read or written. Carries the reason.
+        storage(string),
+    }
+
+    /// Reads a key from the plugin's private store.
+    get: func(key: string) -> result<option<string>, config-error>;
+
+    /// Writes a key to the plugin's private store.
+    set: func(key: string, value: string) -> result<_, config-error>;
+
+    /// Removes a key from the plugin's private store. Removing a missing key succeeds.
+    delete: func(key: string) -> result<_, config-error>;
+
+    /// Reads one of the CLI's settings. Needs the `config:<key>` permission.
+    cli-value: func(key: string) -> result<option<string>, config-error>;
+}
+
+/// Named secrets in the operating system's keychain.
+interface secrets {
+    /// Why a secrets call failed.
+    variant secret-error {
+        /// The plugin lacks the `secret:<name>` permission. Carries the permission.
+        denied(string),
+        /// No keychain is available on this system.
+        unavailable,
+        /// The keychain refused or failed the operation. Carries the reason.
+        failed(string),
+    }
+
+    /// Reads a secret. Needs `secret:<name>`.
+    get: func(name: string) -> result<option<string>, secret-error>;
+
+    /// Stores a secret. Needs `secret:<name>`.
+    set: func(name: string, value: string) -> result<_, secret-error>;
+
+    /// Removes a secret. Needs `secret:<name>`. Removing a missing secret succeeds.
+    delete: func(name: string) -> result<_, secret-error>;
+}
+
+/// Running programs on the user's machine.
+interface process {
+    /// A program to run.
+    record command {
+        /// A bare program name, looked up on `PATH`. Paths are refused.
+        program: string,
+        /// Arguments, passed without a shell.
+        args: list<string>,
+        /// Bytes written to the program's standard input, if any.
+        stdin: option<list<u8>>,
+    }
+
+    /// A program that ran to completion.
+    record completed {
+        /// The exit status, or none if the program was ended by a signal.
+        status: option<s32>,
+        /// Everything the program wrote to standard output.
+        stdout: list<u8>,
+        /// Everything the program wrote to standard error.
+        stderr: list<u8>,
+    }
+
+    /// Why a program could not be run to completion.
+    variant process-error {
+        /// The plugin lacks the `exec:` permission for this program and first argument. Carries the permission needed.
+        denied(string),
+        /// The program is not on `PATH`. Carries the program name.
+        not-found(string),
+        /// The program wrote more output than the host keeps. Carries the limit in bytes; the program was stopped.
+        output-too-large(u64),
+        /// The program ran longer than the plugin's time limit and was stopped.
+        timed-out,
+        /// The program could not be started. Carries the reason.
+        failed(string),
+    }
+
+    /// Runs a program and waits for it. Needs `exec:<program>`, or `exec:<program>:<subcommand>` matching the first argument.
+    run: func(command: command) -> result<completed, process-error>;
+}
+
+/// Facts about the host.
+interface host {
+    /// The host's identity and platform.
+    record host-info {
+        /// The CLI's name.
+        cli-name: string,
+        /// The CLI's version.
+        cli-version: string,
+        /// The `hullkit:plugin` contract version the host provides, such as "0.1.0".
+        contract-version: string,
+        /// The operating system, as Rust's `std::env::consts::OS` names it.
+        os: string,
+        /// The CPU architecture, as Rust's `std::env::consts::ARCH` names it.
+        arch: string,
+    }
+
+    /// Returns the host's identity and platform.
+    info: func() -> host-info;
+}

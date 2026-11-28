@@ -127,7 +127,7 @@ The right-hand path is the portability guarantee: a plugin and its SDK see nothi
 
 ## The universal plugin contract
 
-Every plugin is a WASM **component** (component model, WASI 0.2) that targets the WIT package `hullkit:plugin@1`. Standard WASI interfaces cover files, environment, clocks, randomness and HTTP, so ordinary language libraries (Rust `std::fs`, JavaScript `fetch`, Python `requests`) work inside plugins. Hullkit-specific interfaces cover what WASI lacks: terminal output, prompts, configuration, secrets and running programs.
+Every plugin is a WASM **component** (component model, WASI 0.2) that targets the WIT package `hullkit:plugin@1`. The WIT source lives in [`crates/hullkit-wit/wit/`](../crates/hullkit-wit/wit/). Standard WASI interfaces cover files, environment, clocks, randomness and HTTP, so ordinary language libraries (Rust `std::fs`, JavaScript `fetch`, Python `requests`) work inside plugins. Hullkit-specific interfaces cover what WASI lacks: terminal output, prompts, configuration, secrets and running programs.
 
 **What a plugin exports** (the host calls these)
 
@@ -160,7 +160,7 @@ Not provided in 1.0: `wasi:sockets` (raw TCP/UDP), spawning other plugins' comma
 **How portability is guaranteed**
 
 1. **Imports are the compatibility check.** At install the host reads the component's import list. Every import must match an interface and version the host provides, or install fails and names what is missing.
-2. **The contract follows semver.** Minor versions only add interfaces or functions; a host providing `hullkit:plugin@1.4` accepts plugins built for 1.0 to 1.4. Breaking changes need a new major version.
+2. **The contract follows semver.** Minor versions only add interfaces or functions; a host providing `hullkit:plugin@1.4` accepts plugins built for 1.0 to 1.4. Breaking changes need a new major version. Until milestone 5 freezes 1.0, drafts are versioned `0.x` (the first is `0.1.0`), and a `0.x` minor release may still change existing interfaces.
 3. **Hosts can add CLI-specific interfaces.** A CLI author may provide their own WIT package (for example `acme:cli/auth@1`). Plugins that import it install only on hosts providing it, and the manifest's `requires` field states it so registries can filter.
 4. **Old modules are converted, not supported.** WASI preview 1 modules, like the prototype's, are not accepted at runtime; `hullkit build` wraps them with the standard preview-1 adapter into a component.
 5. **The conformance suite is the referee.** A host or SDK counts as compatible only if it passes `hullkit-conformance` for that contract version.

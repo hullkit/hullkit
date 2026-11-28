@@ -1,0 +1,9 @@
+package hullkit:plugin@0.1.0;
+
+/// Exported by every plugin: runs the plugin's commands.
+interface commands {
+    use types.{invocation, plugin-error};
+
+    /// Runs one command. Returning `ok` exits with code 0; returning an error exits with its `exit-code` after the host renders it.
+    run: func(invocation: invocation) -> result<_, plugin-error>;
+}
