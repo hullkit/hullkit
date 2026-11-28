@@ -1,0 +1,13 @@
+[package]
+name = "hullkit-conformance"
+description = "The suite every Hullkit host build and SDK must pass, including sandbox-escape fixtures."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

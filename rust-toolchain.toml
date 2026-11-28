@@ -1,0 +1,7 @@
+# Pinned so fmt and clippy results match between laptops and CI.
+# Bump deliberately, together with `rust-version` in Cargo.toml (latest stable minus two).
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+targets = ["thumbv7em-none-eabihf"]
+profile = "minimal"
