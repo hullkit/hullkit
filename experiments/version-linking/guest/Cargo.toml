@@ -1,0 +1,15 @@
+[package]
+name = "guest"
+version = "0.0.0"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# Calls host.shout, which only exists from exp:plugin 1.1.0.
+shout = []
+
+[dependencies]
+wit-bindgen = "0.63"

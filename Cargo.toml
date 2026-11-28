@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/*"]
 # The prototype is a separate, self-contained workspace with its own lockfile.
-exclude = ["prototype"]
+exclude = ["prototype", "experiments"]
 
 [workspace.package]
 version = "0.1.0"
