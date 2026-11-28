@@ -1,0 +1,14 @@
+The Acme command line.
+
+VERSION
+  acme/2.1.0
+
+USAGE
+  $ acme [COMMAND]
+
+TOPICS
+  deploy  Deploy services and watch their rollout.
+
+COMMANDS
+  deploy  Deploy a service (linked)
+  hello   Say hello to someone

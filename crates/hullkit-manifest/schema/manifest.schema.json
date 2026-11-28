@@ -268,7 +268,7 @@
       "type": "object",
       "properties": {
         "command": {
-          "description": "The command line, such as `acme deploy --env prod`.",
+          "description": "The command line, such as `{bin} {command} --env prod`. Help replaces `{bin}` with the CLI's name and `{command}` with this command as typed in that CLI, so the example is right in any host.",
           "type": "string"
         },
         "description": {

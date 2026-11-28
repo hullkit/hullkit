@@ -9,5 +9,9 @@ repository.workspace = true
 homepage.workspace = true
 publish.workspace = true
 
+[dependencies]
+hullkit-manifest = { path = "../hullkit-manifest" }
+serde_json = "1.0.154"
+
 [lints]
 workspace = true

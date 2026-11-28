@@ -1,0 +1,12 @@
+Set an environment variable
+
+Linked for development from acme/deploy.
+
+USAGE
+  $ acme deploy env set PAIRS...
+
+ARGUMENTS
+  PAIRS...  KEY=VALUE pairs
+
+GLOBAL FLAGS
+  -h, --help  Show help.

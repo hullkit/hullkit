@@ -1,0 +1,231 @@
+{
+  "bin": "acme",
+  "commands": [
+    {
+      "command": {
+        "aliases": [
+          "ship"
+        ],
+        "args": [
+          {
+            "multiple": false,
+            "name": "service",
+            "required": true,
+            "summary": "The service to deploy",
+            "type": "string"
+          },
+          {
+            "default": "eu-west-1",
+            "multiple": false,
+            "name": "region",
+            "required": false,
+            "summary": "Region to deploy to",
+            "type": "string"
+          }
+        ],
+        "description": "Builds the service, uploads it, and starts a rolling deploy. The command waits until every instance is healthy or the timeout expires, then prints a summary of what changed.",
+        "examples": [
+          {
+            "command": "{bin} {command} api --env prod",
+            "description": "Deploy the API to production"
+          },
+          {
+            "command": "{bin} {command} web -t blue -t canary --timeout 10m"
+          }
+        ],
+        "flags": [
+          {
+            "allow-no": false,
+            "char": "e",
+            "env": "ACME_ENV",
+            "hidden": false,
+            "multiple": false,
+            "name": "env",
+            "options": [
+              "staging",
+              "prod"
+            ],
+            "required": true,
+            "summary": "Target environment",
+            "type": "enum"
+          },
+          {
+            "allow-no": true,
+            "char": "f",
+            "hidden": false,
+            "multiple": false,
+            "name": "force",
+            "required": false,
+            "summary": "Skip the pre-deploy checks",
+            "type": "boolean"
+          },
+          {
+            "allow-no": false,
+            "char": "t",
+            "hidden": false,
+            "multiple": true,
+            "name": "tag",
+            "required": false,
+            "summary": "Tags to attach to the release",
+            "type": "string"
+          },
+          {
+            "allow-no": false,
+            "default": 300000,
+            "help-group": "Rollout",
+            "hidden": false,
+            "multiple": false,
+            "name": "timeout",
+            "required": false,
+            "summary": "How long to wait for healthy instances",
+            "type": "duration"
+          },
+          {
+            "allow-no": false,
+            "default": "rolling",
+            "help-group": "Rollout",
+            "hidden": false,
+            "multiple": false,
+            "name": "strategy",
+            "options": [
+              "rolling",
+              "blue-green",
+              "canary",
+              "all-at-once"
+            ],
+            "required": false,
+            "summary": "Rollout strategy",
+            "type": "enum"
+          },
+          {
+            "allow-no": false,
+            "hidden": true,
+            "multiple": false,
+            "name": "debug-trace",
+            "required": false,
+            "summary": "Internal tracing",
+            "type": "boolean"
+          }
+        ],
+        "hidden": false,
+        "id": "deploy",
+        "json": true,
+        "state": "stable",
+        "strict": true,
+        "summary": "Deploy a service"
+      },
+      "display": "deploy",
+      "id": "deploy",
+      "linked": true,
+      "plugin": "acme/deploy",
+      "usage": "acme deploy SERVICE [REGION] --env staging|prod [FLAGS]"
+    },
+    {
+      "command": {
+        "hidden": false,
+        "id": "deploy:env:list",
+        "json": false,
+        "state": "stable",
+        "strict": true,
+        "summary": "List environments"
+      },
+      "display": "deploy env list",
+      "id": "deploy:env:list",
+      "linked": true,
+      "plugin": "acme/deploy",
+      "usage": "acme deploy env list"
+    },
+    {
+      "command": {
+        "args": [
+          {
+            "multiple": true,
+            "name": "pairs",
+            "required": true,
+            "summary": "KEY=VALUE pairs",
+            "type": "string"
+          }
+        ],
+        "hidden": false,
+        "id": "deploy:env:set",
+        "json": false,
+        "state": "stable",
+        "strict": true,
+        "summary": "Set an environment variable"
+      },
+      "display": "deploy env set",
+      "id": "deploy:env:set",
+      "linked": true,
+      "plugin": "acme/deploy",
+      "usage": "acme deploy env set PAIRS..."
+    },
+    {
+      "command": {
+        "deprecation-message": "Use `deploy` instead.",
+        "hidden": false,
+        "id": "deploy:legacy",
+        "json": false,
+        "state": "deprecated",
+        "strict": true,
+        "summary": "Deploy with the v1 pipeline"
+      },
+      "display": "deploy legacy",
+      "id": "deploy:legacy",
+      "linked": true,
+      "plugin": "acme/deploy",
+      "usage": "acme deploy legacy"
+    },
+    {
+      "command": {
+        "args": [
+          {
+            "multiple": false,
+            "name": "service",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "hidden": false,
+        "id": "deploy:status",
+        "json": false,
+        "state": "beta",
+        "strict": true,
+        "summary": "Show the rollout status of a service"
+      },
+      "display": "deploy status",
+      "id": "deploy:status",
+      "linked": true,
+      "plugin": "acme/deploy",
+      "usage": "acme deploy status [SERVICE]"
+    },
+    {
+      "command": {
+        "hidden": false,
+        "id": "hello",
+        "json": false,
+        "state": "stable",
+        "strict": true,
+        "summary": "Say hello to someone"
+      },
+      "display": "hello",
+      "id": "hello",
+      "linked": false,
+      "plugin": "someone/hello",
+      "usage": "acme hello"
+    }
+  ],
+  "topic-separator": " ",
+  "topics": [
+    {
+      "description": "Deploy services and watch their rollout.",
+      "display": "deploy",
+      "name": "deploy"
+    },
+    {
+      "description": "Manage deploy environments.",
+      "display": "deploy env",
+      "name": "deploy:env"
+    }
+  ],
+  "version": "2.1.0"
+}
