@@ -45,4 +45,4 @@ All 13 cases behaved as semver predicts. Case 13 had no prediction and is explai
 
 - The risk "wasmtime may not link a 1.2 import against a 1.4 export without help" is resolved: it does.
 - The install check is `instantiate_pre` against the host's linker; its error is the user-facing message.
-- Open decision: should the manifest's `api` range stay a hard install gate, or become advisory (registry filtering and a clearer message), leaving the import check as the only gate? Finding 5 is the trade-off.
+- Decided 2026-11-28: the manifest's `api` range is advisory (registry filtering and clearer errors); the import check is the only install gate.

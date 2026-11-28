@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "api": {
-      "description": "The `hullkit:plugin` contract versions the plugin works with, as a semver requirement such as `^0.1`.",
+      "description": "The `hullkit:plugin` contract versions the plugin was built for, as a semver requirement such as `^0.1`. Advisory: registries filter by it and errors cite it, but installs are decided by checking the plugin's imports.",
       "type": "string"
     },
     "commands": {

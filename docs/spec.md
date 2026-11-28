@@ -159,7 +159,7 @@ Not provided in 1.0: `wasi:sockets` (raw TCP/UDP), spawning other plugins' comma
 
 **How portability is guaranteed**
 
-1. **Imports are the compatibility check.** At install the host reads the component's import list. Every import must match an interface and version the host provides, or install fails and names what is missing.
+1. **Imports are the compatibility check.** At install the host reads the component's import list. Every import must match an interface and version the host provides, or install fails and names what is missing. This import check, done with wasmtime's `instantiate_pre` before any plugin code runs, is the only compatibility gate. The manifest's `api` range is advisory (decided 2026-11-28).
 2. **The contract follows semver.** Minor versions only add interfaces or functions; a host providing `hullkit:plugin@1.4` accepts plugins built for 1.0 to 1.4. Breaking changes need a new major version. Until milestone 5 freezes 1.0, drafts are versioned `0.x` (the first is `0.1.0`), and a `0.x` minor release may still change existing interfaces.
 3. **Hosts can add CLI-specific interfaces.** A CLI author may provide their own WIT package (for example `acme:cli/auth@1`). Plugins that import it install only on hosts providing it, and the manifest's `requires` field states it so registries can filter.
 4. **Old modules are converted, not supported.** WASI preview 1 modules, like the prototype's, are not accepted at runtime; `hullkit build` wraps them with the standard preview-1 adapter into a component.
@@ -180,7 +180,7 @@ A published plugin is one `.wasm` component file. Its manifest is embedded in a 
 | `schema` | yes | Manifest schema version, `1` |
 | `name`, `publisher`, `version` | yes | Identity; `version` is semver |
 | `description`, `license`, `repository`, `homepage` | `description` yes | Shown in `plugins inspect` and registries; `license` is an SPDX id |
-| `api` | yes | Contract range, for example `^1.2` |
+| `api` | yes | Contract range, for example `^1.2`. Advisory: registries filter by it and error messages cite it, but installs are decided by the import check |
 | `requires` | no | Extra host interfaces with versions, for example `acme:cli/auth@^1` |
 | `targets` | no | Advisory only: CLI ids the plugin was designed for, used as a registry search hint. It never blocks install, so the plugin still installs on any Hullkit host |
 | `commands` | yes, at least one | See below |
@@ -460,7 +460,8 @@ A plugin keeps working on every host whose contract version is the same major an
 
 **Rules**
 
-- **Install-time check.** A plugin needing contract 1.5 on a host providing 1.3 fails to install with "requires CLI support for hullkit:plugin 1.5; update the CLI". It never fails later at run time.
+- **Install-time check.** The host type-checks the plugin's imports against what it provides, before any plugin code runs. Compatibility is per function the plugin actually imports: a plugin built against contract 1.5 that uses only 1.3 functions installs on a 1.3 host ([experiment](../experiments/version-linking/README.md), case 13). When the check fails, the error names the missing interface and function and, if the plugin's `api` range excludes the host's contract version, adds "built for hullkit:plugin 1.5; this CLI provides 1.3; update the CLI". A plugin never fails later at run time for version reasons.
+- **`api` is advisory.** Registries use it to filter plugins by CLI contract version and errors cite it, but it never refuses an install on its own.
 - **Two majors side by side.** After contract 2.0 ships, hosts keep linking 1.x as well for at least 12 months, so existing plugins keep running. wasmtime supports this with one linker definition per major ([experiment](../experiments/version-linking/README.md)).
 - **Deprecation before removal.** A function or interface is deprecated in a minor release, `hullkit validate` warns plugins that import it, and removal waits for the next major.
 - **WIT records cannot grow.** Adding a field to a record breaks existing plugins, so new data means a new function version, for example `run-v2` alongside `run`.
