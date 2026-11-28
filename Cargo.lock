@@ -70,6 +70,10 @@ version = "0.1.0"
 [[package]]
 name = "hullkit-help"
 version = "0.1.0"
+dependencies = [
+ "hullkit-manifest",
+ "serde_json",
+]
 
 [[package]]
 name = "hullkit-manifest"

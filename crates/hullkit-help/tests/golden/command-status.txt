@@ -1,0 +1,14 @@
+Show the rollout status of a service
+
+This command is in beta and may change.
+
+Linked for development from acme/deploy.
+
+USAGE
+  $ acme deploy status [SERVICE]
+
+ARGUMENTS
+  [SERVICE]
+
+GLOBAL FLAGS
+  -h, --help  Show help.

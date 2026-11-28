@@ -1,0 +1,8 @@
+Manage deploy environments.
+
+USAGE
+  $ acme deploy env COMMAND
+
+COMMANDS
+  deploy env list  List environments (linked)
+  deploy env set   Set an environment variable (linked)

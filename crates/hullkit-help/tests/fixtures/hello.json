@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "name": "hello",
+  "publisher": "someone",
+  "version": "0.1.0",
+  "description": "Says hello.",
+  "api": "^0.1",
+  "commands": [{ "id": "hello", "summary": "Say hello to someone" }]
+}

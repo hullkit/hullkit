@@ -1,0 +1,11 @@
+Deploy with the v1 pipeline
+
+Deprecated: Use `deploy` instead.
+
+Linked for development from acme/deploy.
+
+USAGE
+  $ acme deploy legacy
+
+GLOBAL FLAGS
+  -h, --help  Show help.

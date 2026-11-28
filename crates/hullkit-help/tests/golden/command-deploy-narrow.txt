@@ -1,0 +1,66 @@
+Deploy a service
+
+Linked for development from acme/deploy.
+
+USAGE
+  $ acme deploy SERVICE [REGION] --env
+    staging|prod [FLAGS]
+
+ARGUMENTS
+  SERVICE   The service to deploy
+  [REGION]  Region to deploy to
+            [default: eu-west-1]
+
+FLAGS
+  -e, --env=staging|prod    (required) Target
+                            environment [env:
+                            ACME_ENV]
+  -f, --[no-]force          Skip the pre-deploy
+                            checks
+  -t, --tag=<value>...      Tags to attach to
+                            the release
+
+ROLLOUT FLAGS
+      --timeout=<duration>  How long to wait for
+                            healthy instances
+                            [default: 5m]
+      --strategy=<option>   Rollout strategy
+                            (options: rolling,
+                            blue-green, canary,
+                            all-at-once)
+                            [default: rolling]
+
+GLOBAL FLAGS
+  -h, --help                Show help.
+      --json                Format output as
+                            JSON.
+
+DESCRIPTION
+  Builds the service, uploads it, and
+  starts a rolling deploy. The command
+  waits until every instance is healthy
+  or the timeout expires, then prints a
+  summary of what changed.
+
+ALIASES
+  $ acme ship
+
+EXAMPLES
+  Deploy the API to production
+
+    $ acme deploy api --env prod
+
+    $ acme deploy web -t blue -t
+      canary --timeout 10m
+
+TOPICS
+  deploy env  Manage deploy
+              environments.
+
+COMMANDS
+  deploy legacy  Deploy with the v1
+                 pipeline (deprecated)
+                 (linked)
+  deploy status  Show the rollout status
+                 of a service (beta)
+                 (linked)

@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "name": "deploy",
+  "publisher": "acme",
+  "version": "1.4.0",
+  "description": "Deploy Acme services.",
+  "api": "^0.1",
+  "topics": [
+    { "name": "deploy", "description": "Deploy services and watch their rollout." },
+    { "name": "deploy:env", "description": "Manage deploy environments." }
+  ],
+  "commands": [
+    {
+      "id": "deploy",
+      "summary": "Deploy a service",
+      "description": "Builds the service, uploads it, and starts a rolling deploy. The command waits until every instance is healthy or the timeout expires, then prints a summary of what changed.",
+      "aliases": ["ship"],
+      "json": true,
+      "examples": [
+        { "command": "{bin} {command} api --env prod", "description": "Deploy the API to production" },
+        { "command": "{bin} {command} web -t blue -t canary --timeout 10m" }
+      ],
+      "flags": [
+        { "name": "env", "char": "e", "type": "enum", "summary": "Target environment", "options": ["staging", "prod"], "required": true, "env": "ACME_ENV" },
+        { "name": "force", "char": "f", "type": "boolean", "summary": "Skip the pre-deploy checks", "allow-no": true },
+        { "name": "tag", "char": "t", "type": "string", "summary": "Tags to attach to the release", "multiple": true },
+        { "name": "timeout", "type": "duration", "summary": "How long to wait for healthy instances", "default": 300000, "help-group": "Rollout" },
+        { "name": "strategy", "type": "enum", "summary": "Rollout strategy", "options": ["rolling", "blue-green", "canary", "all-at-once"], "default": "rolling", "help-group": "Rollout" },
+        { "name": "debug-trace", "type": "boolean", "summary": "Internal tracing", "hidden": true }
+      ],
+      "args": [
+        { "name": "service", "type": "string", "summary": "The service to deploy", "required": true },
+        { "name": "region", "type": "string", "summary": "Region to deploy to", "default": "eu-west-1" }
+      ]
+    },
+    { "id": "deploy:status", "summary": "Show the rollout status of a service", "state": "beta", "args": [{ "name": "service", "type": "string" }] },
+    { "id": "deploy:env:list", "summary": "List environments" },
+    { "id": "deploy:env:set", "summary": "Set an environment variable", "args": [{ "name": "pairs", "type": "string", "required": true, "multiple": true, "summary": "KEY=VALUE pairs" }] },
+    { "id": "deploy:legacy", "summary": "Deploy with the v1 pipeline", "state": "deprecated", "deprecation-message": "Use `deploy` instead." },
+    { "id": "deploy:internal", "summary": "Internal", "hidden": true }
+  ]
+}
