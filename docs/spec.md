@@ -308,7 +308,7 @@ Not grantable: a bare `*` host, `fs` access to `/` or the whole of `$HOME`, and 
 **Runtime enforcement**
 
 - WASI environment and directory preopens are built only from grants, so a `../` or an absolute path outside a grant fails.
-- The HTTP handler checks every request and every redirect hop against `net:` grants.
+- The HTTP handler checks every request and every redirect hop against `net:` grants. `wasi:http` never follows redirects itself, so each hop is a new request from the plugin and is checked like the first. The host resolves names itself and connects only to the addresses it checked, so DNS rebinding cannot reach an address that was refused. HTTPS trusts the operating system's certificate store, so corporate root certificates work. Connect and read timeouts are capped at the plugin's remaining time, because a host call waiting on the network is not stopped by the time limit's watchdog.
 - Requests to private, loopback and link-local addresses (for example the cloud metadata address 169.254.169.254) are refused unless a grant names that exact address.
 - Default limits: 256 MiB of memory and 30 s of run time, enforced by an epoch watchdog. CLI policy sets the maximums; a manifest may request less or more, up to those maximums.
 - An optional audit log (`<BIN>_AUDIT_LOG`) records every permission-checked call with plugin, permission and target.
