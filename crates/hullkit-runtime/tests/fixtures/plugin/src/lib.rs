@@ -44,6 +44,7 @@ impl Commands for Plugin {
                     });
                 out(&format!("hello {name} from {}\n", invocation.context.bin));
             }
+            "greet:formal" => out("good day\n"),
             "context" => out(&format!("{:?}\n", invocation.context)),
             "wasi-print" => {
                 println!("to wasi stdout");

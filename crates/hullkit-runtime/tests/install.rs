@@ -117,3 +117,16 @@ fn cache_round_trip_and_recovery() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn embedded_plugins_use_the_cache() -> TestResult {
+    let runtime = Runtime::new()?;
+    let dirs = Dirs::new()?;
+    let wasm = fixture()?;
+    let first = runtime.load_embedded(wasm, &dirs.cache())?;
+    assert_eq!(first.digest(), digest(wasm));
+    assert_eq!(std::fs::read_dir(dirs.cache())?.count(), 1);
+    let second = runtime.load_embedded(wasm, &dirs.cache())?;
+    assert_eq!(second.digest(), first.digest());
+    Ok(())
+}

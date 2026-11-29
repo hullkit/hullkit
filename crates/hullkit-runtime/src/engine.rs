@@ -231,6 +231,22 @@ impl Runtime {
         fsutil::write_atomic(&path, &bytes).map_err(RuntimeError::io("writing", path))
     }
 
+    /// The plugin from the precompiled cache, if a usable cache file exists.
+    fn cached(&self, cache_dir: &Path, digest: &str) -> Option<Plugin> {
+        let cache = self.cache_path(cache_dir, digest);
+        if !cache.is_file() {
+            return None;
+        }
+        // SAFETY: wasmtime runs precompiled code as-is, so the file must be one wasmtime wrote.
+        // Cache files are only ever written by `write_cache` on this machine, into the CLI's own
+        // cache directory, named by the plugin's digest and this engine's fingerprint; wasmtime
+        // also rejects files from other versions or settings. A local attacker who can write
+        // that directory can already change the CLI itself.
+        #[expect(unsafe_code, reason = "loading this host's own precompiled cache")]
+        let loaded = unsafe { Component::deserialize_file(&self.engine, &cache) };
+        self.prepare(&loaded.ok()?, digest.to_owned()).ok()
+    }
+
     /// Loads an installed plugin: from the precompiled cache when it matches `digest` and this
     /// engine, otherwise by re-checking the plugin file against `digest`, compiling it and
     /// rewriting the cache.
@@ -245,18 +261,8 @@ impl Runtime {
         digest: &str,
         cache_dir: &Path,
     ) -> Result<Plugin, RuntimeError> {
-        let cache = self.cache_path(cache_dir, digest);
-        if cache.is_file() {
-            // SAFETY: wasmtime runs precompiled code as-is, so the file must be one wasmtime
-            // wrote. Cache files are only ever written by `write_cache` on this machine, into the
-            // CLI's own cache directory, named by the plugin's digest and this engine's
-            // fingerprint; wasmtime also rejects files from other versions or settings. A local
-            // attacker who can write that directory can already change the CLI itself.
-            #[expect(unsafe_code, reason = "loading this host's own precompiled cache")]
-            let loaded = unsafe { Component::deserialize_file(&self.engine, &cache) };
-            if let Ok(component) = loaded {
-                return self.prepare(&component, digest.to_owned());
-            }
+        if let Some(plugin) = self.cached(cache_dir, digest) {
+            return Ok(plugin);
         }
         let wasm = std::fs::read(wasm_path).map_err(RuntimeError::io("reading", wasm_path))?;
         let actual = crate::digest(&wasm);
@@ -270,6 +276,26 @@ impl Runtime {
             Component::new(&self.engine, &wasm).map_err(|e| RuntimeError::Invalid(describe(&e)))?;
         let plugin = self.prepare(&component, actual)?;
         self.write_cache(&component, cache_dir, digest)?;
+        Ok(plugin)
+    }
+
+    /// Loads a plugin embedded in the CLI's binary, such as a core plugin: from the precompiled
+    /// cache when one matches its digest and this engine, otherwise by compiling it and writing
+    /// the cache.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Runtime::check`], or [`RuntimeError::Io`] if the cache cannot be
+    /// written.
+    pub fn load_embedded(&self, wasm: &[u8], cache_dir: &Path) -> Result<Plugin, RuntimeError> {
+        let digest = digest(wasm);
+        if let Some(plugin) = self.cached(cache_dir, &digest) {
+            return Ok(plugin);
+        }
+        let component =
+            Component::new(&self.engine, wasm).map_err(|e| RuntimeError::Invalid(describe(&e)))?;
+        let plugin = self.prepare(&component, digest)?;
+        self.write_cache(&component, cache_dir, plugin.digest())?;
         Ok(plugin)
     }
 
