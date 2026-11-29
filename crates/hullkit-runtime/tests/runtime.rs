@@ -402,3 +402,58 @@ fn inherited_stdio_still_runs() -> TestResult {
     assert_eq!(outcome.stdout, Vec::<u8>::new());
     Ok(())
 }
+
+#[test]
+fn a_session_keeps_state_across_calls() -> TestResult {
+    let (runtime, plugin) = shared()?;
+    let dirs = Dirs::new()?;
+    let sandbox = sandbox(&dirs);
+    let mut session = runtime.start(plugin, &sandbox, Fake::default().boxed())?;
+    let prerun = Event::Prerun(PrerunEvent {
+        command: "count".into(),
+        flags: Vec::new(),
+        args: Vec::new(),
+    });
+    session.run_hook(&prerun, Duration::from_secs(5))?;
+    let first = session.run_command(&invocation("count", &[]), Duration::from_secs(5))?;
+    let second = session.run_command(&invocation("count", &[]), Duration::from_secs(5))?;
+    // Each call returns only its own captured output.
+    assert_eq!(String::from_utf8_lossy(&first.stdout), "count=2\n");
+    assert_eq!(String::from_utf8_lossy(&second.stdout), "count=3\n");
+
+    // A fresh session starts over.
+    let fresh = run(&sandbox, &Fake::default(), "count", &[])?;
+    assert_eq!(String::from_utf8_lossy(&fresh.stdout), "count=1\n");
+    Ok(())
+}
+
+#[test]
+fn a_failed_session_refuses_further_calls() -> TestResult {
+    let (runtime, plugin) = shared()?;
+    let dirs = Dirs::new()?;
+    let mut session = runtime.start(plugin, &sandbox(&dirs), Fake::default().boxed())?;
+    let crash = session.run_command(&invocation("trap", &[]), Duration::from_secs(5));
+    assert!(
+        matches!(&crash, Err(error) if error.exit_code() == 126),
+        "{crash:?}"
+    );
+    let after = session.run_command(&invocation("hello", &[]), Duration::from_secs(5));
+    assert!(matches!(after, Err(RuntimeError::Trap(_))));
+    Ok(())
+}
+
+#[test]
+fn each_call_has_its_own_time_limit() -> TestResult {
+    let (runtime, plugin) = shared()?;
+    let dirs = Dirs::new()?;
+    let mut session = runtime.start(plugin, &sandbox(&dirs), Fake::default().boxed())?;
+    let error = session
+        .run_command(&invocation("spin", &[]), Duration::from_millis(100))
+        .err()
+        .ok_or("expected a time limit")?;
+    assert_eq!(
+        error.to_string(),
+        "the plugin ran longer than its 100 ms time limit"
+    );
+    Ok(())
+}

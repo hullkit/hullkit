@@ -9,6 +9,9 @@ use hullkit::plugin::{config, host, log, output, process, prompt, secrets};
 
 struct Plugin;
 
+/// Counts calls in this instance, to show state carries across calls in one session.
+static CALLS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 fn arg(invocation: &Invocation, index: usize) -> String {
     invocation.argv.get(index).cloned().unwrap_or_default()
 }
@@ -41,6 +44,7 @@ impl Commands for Plugin {
                     });
                 out(&format!("hello {name} from {}\n", invocation.context.bin));
             }
+            "greet:formal" => out("good day\n"),
             "context" => out(&format!("{:?}\n", invocation.context)),
             "wasi-print" => {
                 println!("to wasi stdout");
@@ -148,6 +152,10 @@ impl Commands for Plugin {
                 };
                 out(&format!("{}\n", describe(next)));
             }
+            "count" => {
+                let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                println!("count={n}");
+            }
             "fail" => return Err(error("it broke", "broken", 3)),
             "trap" => panic!("plugin panicked"),
             other => return Err(error(format!("unknown command {other}"), "unknown", 1)),
@@ -220,6 +228,10 @@ impl Hooks for Plugin {
                 failure: error("blocked by policy", "blocked", 1),
                 abort: true,
             }),
+            Event::Prerun(e) if e.command == "count" => {
+                CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                Ok(Outcome::Proceed)
+            }
             Event::CommandNotFound(e) => {
                 out(&format!("handled {}\n", e.attempted));
                 Ok(Outcome::Handled(3))

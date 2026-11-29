@@ -675,6 +675,16 @@ version = "0.1.0"
 [[package]]
 name = "hullkit-core"
 version = "0.1.0"
+dependencies = [
+ "hullkit-help",
+ "hullkit-manifest",
+ "hullkit-parser",
+ "hullkit-runtime",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+]
 
 [[package]]
 name = "hullkit-help"

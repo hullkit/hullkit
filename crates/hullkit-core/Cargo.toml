@@ -9,5 +9,17 @@ repository.workspace = true
 homepage.workspace = true
 publish.workspace = true
 
+[dependencies]
+hullkit-help = { path = "../hullkit-help" }
+hullkit-manifest = { path = "../hullkit-manifest" }
+hullkit-parser = { path = "../hullkit-parser" }
+hullkit-runtime = { path = "../hullkit-runtime" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
 [lints]
 workspace = true

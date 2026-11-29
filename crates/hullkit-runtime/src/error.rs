@@ -9,6 +9,9 @@ pub const TIME_LIMIT_EXIT_CODE: u8 = 124;
 /// Exit code when a plugin hits its memory limit.
 pub const MEMORY_LIMIT_EXIT_CODE: u8 = 125;
 
+/// Exit code when a plugin crashes (traps).
+pub const TRAP_EXIT_CODE: u8 = 126;
+
 /// Why the runtime could not install, load or run a plugin.
 #[derive(Debug, thiserror::Error)]
 pub enum RuntimeError {
@@ -63,6 +66,7 @@ impl RuntimeError {
         match self {
             Self::TimeLimit(_) => TIME_LIMIT_EXIT_CODE,
             Self::MemoryLimit(_) => MEMORY_LIMIT_EXIT_CODE,
+            Self::Trap(_) => TRAP_EXIT_CODE,
             _ => 1,
         }
     }
