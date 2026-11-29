@@ -428,6 +428,13 @@ impl std::fmt::Debug for Session {
 }
 
 impl Session {
+    /// Sets whether the user passed `--json`, which drops plugin text on standard output. A
+    /// session may start before flags are parsed, for an `init` hook, so the host sets this
+    /// before the command runs.
+    pub fn set_json(&mut self, json: bool) {
+        self.store.data_mut().json = json;
+    }
+
     /// Runs a command, limited to `time`.
     ///
     /// # Errors

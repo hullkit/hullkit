@@ -301,3 +301,22 @@ fn core_plugins_come_first() -> TestResult {
     assert!(matches!(error, CoreError::CommandTaken { .. }), "{error}");
     Ok(())
 }
+
+#[test]
+fn json_mode_holds_when_an_init_hook_started_the_plugin() -> TestResult {
+    // The init hook starts the plugin's session before flags are parsed; --json must still
+    // apply to the command that runs in that session.
+    let cli = Cli::new(&[])?;
+    let mut host = cli.host(config())?;
+    let mut both = manifest(
+        "both",
+        &json!([{ "id": "json", "summary": "Set a JSON result", "json": true }]),
+    );
+    both["hooks"] = json!([{ "event": "init" }]);
+    host.install(&plugin(&both)?, Vec::new())?;
+    let (code, stdout, _) = cli.run(&host, "json --json");
+    assert_eq!(code, 0);
+    assert!(!stdout.contains("hidden in json mode"), "{stdout}");
+    assert!(stdout.ends_with("{\"ok\":true}\n"), "{stdout}");
+    Ok(())
+}
