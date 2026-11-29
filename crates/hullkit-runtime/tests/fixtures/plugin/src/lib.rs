@@ -139,12 +139,74 @@ impl Commands for Plugin {
                 let info = host::info();
                 out(&format!("{} {} {}\n", info.cli_name, info.cli_version, info.contract_version));
             }
+            "http-get" => out(&format!("{}\n", describe(http_get(&arg(&invocation, 0))))),
+            "http-follow" => {
+                let first = http_get(&arg(&invocation, 0));
+                let next = match &first {
+                    Ok((status, Some(location), _)) if (300..400).contains(status) => http_get(location),
+                    _ => first,
+                };
+                out(&format!("{}\n", describe(next)));
+            }
             "fail" => return Err(error("it broke", "broken", 3)),
             "trap" => panic!("plugin panicked"),
             other => return Err(error(format!("unknown command {other}"), "unknown", 1)),
         }
         Ok(())
     }
+}
+
+type HttpResult = Result<(u16, Option<String>, String), String>;
+
+fn describe(result: HttpResult) -> String {
+    match result {
+        Ok((status, _, body)) => format!("status={status} body={body}"),
+        Err(e) => format!("error: {e}"),
+    }
+}
+
+/// A GET through `wasi:http`: the status, the `location` header and the body.
+fn http_get(url: &str) -> HttpResult {
+    use wasi::http::outgoing_handler;
+    use wasi::http::types::{Fields, IncomingBody, OutgoingRequest, Scheme};
+    use wasi::io::streams::StreamError;
+
+    let (scheme, rest) = url.split_once("://").ok_or("no scheme")?;
+    let (authority, path) = match rest.find('/') {
+        Some(i) => rest.split_at(i),
+        None => (rest, "/"),
+    };
+    let request = OutgoingRequest::new(Fields::new());
+    let scheme = if scheme == "https" { Scheme::Https } else { Scheme::Http };
+    request.set_scheme(Some(&scheme)).map_err(|()| "bad scheme")?;
+    request.set_authority(Some(authority)).map_err(|()| "bad authority")?;
+    request.set_path_with_query(Some(path)).map_err(|()| "bad path")?;
+    let future = outgoing_handler::handle(request, None).map_err(|e| format!("{e:?}"))?;
+    future.subscribe().block();
+    let response = future
+        .get()
+        .ok_or("no response")?
+        .map_err(|()| "response taken")?
+        .map_err(|e| format!("{e:?}"))?;
+    let status = response.status();
+    let location = response
+        .headers()
+        .get("location")
+        .first()
+        .map(|v| String::from_utf8_lossy(v).into_owned());
+    let body = response.consume().map_err(|()| "no body")?;
+    let stream = body.stream().map_err(|()| "no stream")?;
+    let mut bytes = Vec::new();
+    loop {
+        match stream.blocking_read(64 * 1024) {
+            Ok(chunk) => bytes.extend(chunk),
+            Err(StreamError::Closed) => break,
+            Err(e) => return Err(format!("{e:?}")),
+        }
+    }
+    drop(stream);
+    IncomingBody::finish(body);
+    Ok((status, location, String::from_utf8_lossy(&bytes).into_owned()))
 }
 
 impl Hooks for Plugin {

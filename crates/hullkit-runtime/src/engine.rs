@@ -145,6 +145,8 @@ impl Runtime {
         let mut linker = Linker::new(&engine);
         wasmtime_wasi::p2::add_to_linker_sync(&mut linker)
             .map_err(|e| RuntimeError::Engine(describe(&e)))?;
+        wasmtime_wasi_http::p2::add_only_http_to_linker_sync(&mut linker)
+            .map_err(|e| RuntimeError::Engine(describe(&e)))?;
         PluginBindings::add_to_linker::<State, HasSelf<State>>(&mut linker, |state| state)
             .map_err(|e| RuntimeError::Engine(describe(&e)))?;
         let ticker = Ticker::start(engine.clone());
@@ -317,9 +319,15 @@ impl Runtime {
         f: impl FnOnce(&PluginBindings, &mut Store<State>) -> wasmtime::Result<T>,
     ) -> Result<Outcome<T>, RuntimeError> {
         let (wasi, pipes) = wasi_context(sandbox, services.as_ref())?;
+        let deadline = Instant::now() + sandbox.limits.time;
         let state = State {
             wasi,
             table: wasmtime::component::ResourceTable::new(),
+            http: wasmtime_wasi_http::WasiHttpCtx::new(),
+            http_hooks: crate::http::HttpHooks {
+                grants: Grants::new(sandbox.grants.clone()),
+                deadline,
+            },
             limiter: Limiter {
                 max_memory: usize::try_from(sandbox.limits.memory_bytes).unwrap_or(usize::MAX),
                 hit: false,
@@ -335,7 +343,7 @@ impl Runtime {
             interactive: sandbox.interactive,
             json: sandbox.json,
             log_level: sandbox.log_level,
-            deadline: Instant::now() + sandbox.limits.time,
+            deadline,
             json_result: None,
         };
         let mut store = Store::new(&self.engine, state);

@@ -10,6 +10,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
+wasi = "0.14.7"
 wit-bindgen = "0.63"
 
 [profile.release]
