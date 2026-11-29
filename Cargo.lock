@@ -681,6 +681,13 @@ version = "0.1.0"
 [[package]]
 name = "hullkit-conformance"
 version = "0.1.0"
+dependencies = [
+ "hullkit",
+ "hullkit-core",
+ "hullkit-runtime",
+ "hullkit-wit",
+ "tempfile",
+]
 
 [[package]]
 name = "hullkit-core"
