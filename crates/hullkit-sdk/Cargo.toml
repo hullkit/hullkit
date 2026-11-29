@@ -1,6 +1,6 @@
 [package]
 name = "hullkit-sdk"
-description = "The Rust SDK for writing Hullkit plugins: bindings, command and hook macros, and manifest generation."
+description = "The Rust SDK for writing Hullkit plugins: bindings, command and hook declarations, and manifest generation."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,5 +9,30 @@ repository.workspace = true
 homepage.workspace = true
 publish.workspace = true
 
-[lints]
-workspace = true
+[dependencies]
+# Guest SDKs depend only on the contract: the WIT files come from hullkit-wit's directory.
+wit-bindgen = "0.63"
+
+[dev-dependencies]
+hullkit-manifest = { path = "../hullkit-manifest" }
+serde_json = "1.0.154"
+
+# The workspace lints, except that unsafe code is denied rather than forbidden: the code
+# wit-bindgen generates contains `unsafe`, and plugins embed the manifest with an unsafe
+# `link_section` attribute through `export_plugin!`.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+disallowed_macros = "allow"
+disallowed_types = "allow"
