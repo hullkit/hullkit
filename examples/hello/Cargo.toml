@@ -1,0 +1,21 @@
+# An example Hullkit plugin written with the Rust SDK. Build it with `hullkit build`.
+[package]
+name = "hello"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hullkit-sdk = { path = "../../crates/hullkit-sdk" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+
+# Its own workspace: plugins build for wasm32-wasip2, not with the host crates.
+[workspace]

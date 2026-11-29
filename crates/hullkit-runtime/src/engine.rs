@@ -86,22 +86,34 @@ pub type CommandOutcome = Outcome<Result<(), PluginError>>;
 /// The result of a hook.
 pub type HookCallOutcome = Outcome<Result<HookOutcome, HookFailure>>;
 
-/// Advances the engine's epoch every [`TICK`] until dropped.
+/// Advances the engine's epoch every `tick` ([`TICK`] in use) until dropped.
 struct Ticker {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl Ticker {
-    fn start(engine: Engine) -> Self {
+    fn start(engine: Engine, tick: Duration) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&stop);
         let thread = std::thread::Builder::new()
             .name("hullkit-epoch".to_owned())
             .spawn(move || {
-                while !flag.load(Ordering::Relaxed) {
-                    std::thread::sleep(TICK);
+                // Parks rather than sleeps, so dropping the runtime wakes the thread at once
+                // instead of waiting out the tick; re-parks after early wake-ups so ticks are
+                // never short.
+                let mut next = Instant::now() + tick;
+                loop {
+                    let now = Instant::now();
+                    if flag.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    if now < next {
+                        std::thread::park_timeout(next - now);
+                        continue;
+                    }
                     engine.increment_epoch();
+                    next += tick;
                 }
             })
             .ok();
@@ -111,8 +123,9 @@ impl Ticker {
 
 impl Drop for Ticker {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+        self.stop.store(true, Ordering::SeqCst);
         if let Some(thread) = self.thread.take() {
+            thread.thread().unpark();
             let _ = thread.join();
         }
     }
@@ -149,7 +162,7 @@ impl Runtime {
             .map_err(|e| RuntimeError::Engine(describe(&e)))?;
         PluginBindings::add_to_linker::<State, HasSelf<State>>(&mut linker, |state| state)
             .map_err(|e| RuntimeError::Engine(describe(&e)))?;
-        let ticker = Ticker::start(engine.clone());
+        let ticker = Ticker::start(engine.clone(), TICK);
         Ok(Self {
             engine,
             linker,
@@ -580,4 +593,25 @@ fn wasi_context(
         }
     };
     Ok((builder.build(), pipes))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::Ticker;
+
+    #[test]
+    fn dropping_the_ticker_does_not_wait_out_its_tick() {
+        let ticker = Ticker::start(wasmtime::Engine::default(), Duration::from_secs(1));
+        std::thread::sleep(Duration::from_millis(20));
+        let start = Instant::now();
+        drop(ticker);
+        // Waiting out the tick would take most of a second; waking the thread takes microseconds.
+        assert!(
+            start.elapsed() < Duration::from_millis(500),
+            "{:?}",
+            start.elapsed()
+        );
+    }
 }
