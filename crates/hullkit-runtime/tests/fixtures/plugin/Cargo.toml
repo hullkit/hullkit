@@ -1,0 +1,18 @@
+# A test plugin that exercises every host interface. The runtime's tests build it for
+# wasm32-wasip2; it is its own workspace so the host workspace never builds it for the host.
+[package]
+name = "fixture-plugin"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wit-bindgen = "0.63"
+
+[profile.release]
+opt-level = "s"
+
+[workspace]

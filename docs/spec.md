@@ -286,7 +286,7 @@ A plugin can do nothing outside its own memory and private directories unless a 
 | `exec:<program>` | Run `<program>` with any arguments | high |
 | `host:<interface>` | Use a CLI-specific host interface | set by the CLI author |
 
-Not grantable: a bare `*` host, `fs` access to `/` or the whole of `$HOME`, and raw sockets. Every plugin always gets its own private data and cache directories without asking.
+Not grantable: a bare `*` host, `fs` access to `/` or the whole of `$HOME`, and raw sockets. Every plugin always gets its own private data and cache directories without asking; it sees them at `/hullkit/data` and `/hullkit/cache`, whatever the host's real paths are.
 
 **Policy layers**
 

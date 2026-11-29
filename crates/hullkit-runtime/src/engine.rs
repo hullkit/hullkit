@@ -1,0 +1,451 @@
+//! The engine: install checks, the precompile cache, and calling plugins under limits.
+
+use std::hash::{Hash as _, Hasher as _};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use sha2::{Digest as _, Sha256};
+use wasmtime::component::{Component, HasSelf, Linker};
+use wasmtime::{Config, Engine, Store, Trap};
+use wasmtime_wasi::p2::pipe::{MemoryInputPipe, MemoryOutputPipe};
+use wasmtime_wasi::{FsPerms, WasiCtxBuilder};
+
+use crate::bindings::{Plugin as PluginBindings, PluginPre};
+use crate::error::{RuntimeError, describe};
+use crate::grants::Grants;
+use crate::host::{Limiter, State};
+use crate::services::Services;
+use crate::wit::hooks::{Event, HookFailure, Outcome as HookOutcome};
+use crate::wit::types::{Invocation, PluginError};
+use crate::{Sandbox, Stdio, fsutil};
+
+/// How often the epoch advances; the time limit's resolution.
+const TICK: Duration = Duration::from_millis(10);
+
+/// Where the plugin sees its private data directory.
+pub const GUEST_DATA_DIR: &str = "/hullkit/data";
+
+/// Where the plugin sees its private cache directory.
+pub const GUEST_CACHE_DIR: &str = "/hullkit/cache";
+
+/// The digest of a plugin file, as `sha256:<hex>`.
+#[must_use]
+pub fn digest(wasm: &[u8]) -> String {
+    let hash = Sha256::digest(wasm);
+    let mut hex = String::with_capacity(7 + hash.len() * 2);
+    hex.push_str("sha256:");
+    for byte in hash {
+        hex.push(char::from(b"0123456789abcdef"[usize::from(byte >> 4)]));
+        hex.push(char::from(b"0123456789abcdef"[usize::from(byte & 0xf)]));
+    }
+    hex
+}
+
+/// A compiled plugin, ready to instantiate.
+#[derive(Clone)]
+pub struct Plugin {
+    pre: PluginPre<State>,
+    digest: String,
+}
+
+impl Plugin {
+    /// The digest of the plugin file it was compiled from.
+    #[must_use]
+    pub fn digest(&self) -> &str {
+        &self.digest
+    }
+}
+
+impl std::fmt::Debug for Plugin {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Plugin")
+            .field("digest", &self.digest)
+            .finish_non_exhaustive()
+    }
+}
+
+/// What a call produced besides its result.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Outcome<T> {
+    /// What the plugin returned.
+    pub result: T,
+    /// The JSON result the plugin set, if any.
+    pub json_result: Option<String>,
+    /// WASI standard output, when [`Stdio::Capture`] was used.
+    pub stdout: Vec<u8>,
+    /// WASI standard error, when [`Stdio::Capture`] was used.
+    pub stderr: Vec<u8>,
+}
+
+/// The result of a command.
+pub type CommandOutcome = Outcome<Result<(), PluginError>>;
+
+/// The result of a hook.
+pub type HookCallOutcome = Outcome<Result<HookOutcome, HookFailure>>;
+
+/// Advances the engine's epoch every [`TICK`] until dropped.
+struct Ticker {
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Ticker {
+    fn start(engine: Engine) -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&stop);
+        let thread = std::thread::Builder::new()
+            .name("hullkit-epoch".to_owned())
+            .spawn(move || {
+                while !flag.load(Ordering::Relaxed) {
+                    std::thread::sleep(TICK);
+                    engine.increment_epoch();
+                }
+            })
+            .ok();
+        Self { stop, thread }
+    }
+}
+
+impl Drop for Ticker {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// The WebAssembly engine with every interface a Hullkit host provides.
+pub struct Runtime {
+    engine: Engine,
+    linker: Linker<State>,
+    _ticker: Ticker,
+}
+
+impl std::fmt::Debug for Runtime {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Runtime").finish_non_exhaustive()
+    }
+}
+
+impl Runtime {
+    /// Starts an engine and its epoch thread.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RuntimeError::Engine`] if the engine or its linker cannot be set up.
+    pub fn new() -> Result<Self, RuntimeError> {
+        let mut config = Config::new();
+        config.wasm_component_model(true);
+        config.epoch_interruption(true);
+        let engine = Engine::new(&config).map_err(|e| RuntimeError::Engine(describe(&e)))?;
+        let mut linker = Linker::new(&engine);
+        wasmtime_wasi::p2::add_to_linker_sync(&mut linker)
+            .map_err(|e| RuntimeError::Engine(describe(&e)))?;
+        PluginBindings::add_to_linker::<State, HasSelf<State>>(&mut linker, |state| state)
+            .map_err(|e| RuntimeError::Engine(describe(&e)))?;
+        let ticker = Ticker::start(engine.clone());
+        Ok(Self {
+            engine,
+            linker,
+            _ticker: ticker,
+        })
+    }
+
+    /// Identifies the engine's code format. Precompiled code from an engine with a different
+    /// fingerprint is never loaded.
+    #[must_use]
+    pub fn fingerprint(&self) -> String {
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        self.engine
+            .precompile_compatibility_hash()
+            .hash(&mut hasher);
+        format!("{:016x}", hasher.finish())
+    }
+
+    /// Compiles a plugin and checks it can run on this host: its imports must all be interfaces
+    /// Hullkit provides, type-check against this host's versions, and it must export the
+    /// contract's `commands` and `hooks`. No plugin code runs.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RuntimeError::Invalid`], [`RuntimeError::ForbiddenImport`] or
+    /// [`RuntimeError::Incompatible`].
+    pub fn check(&self, wasm: &[u8]) -> Result<Plugin, RuntimeError> {
+        let component =
+            Component::new(&self.engine, wasm).map_err(|e| RuntimeError::Invalid(describe(&e)))?;
+        self.prepare(&component, digest(wasm))
+    }
+
+    fn prepare(&self, component: &Component, digest: String) -> Result<Plugin, RuntimeError> {
+        for (name, _) in component.component_type().imports(&self.engine) {
+            if !allowed_import(name) {
+                return Err(RuntimeError::ForbiddenImport(name.to_owned()));
+            }
+        }
+        let instance_pre = self
+            .linker
+            .instantiate_pre(component)
+            .map_err(|e| RuntimeError::Incompatible(describe(&e)))?;
+        let pre =
+            PluginPre::new(instance_pre).map_err(|e| RuntimeError::Incompatible(describe(&e)))?;
+        Ok(Plugin { pre, digest })
+    }
+
+    /// The cache file for a plugin digest on this engine.
+    fn cache_path(&self, cache_dir: &Path, digest: &str) -> PathBuf {
+        let hex = digest.strip_prefix("sha256:").unwrap_or(digest);
+        cache_dir.join(format!("{hex}-{}.cwasm", self.fingerprint()))
+    }
+
+    /// Checks a plugin as [`Runtime::check`] does, then writes its precompiled code to
+    /// `cache_dir`, so the first run does not compile. Returns the plugin's digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Runtime::check`], or [`RuntimeError::Io`] if the cache cannot be
+    /// written.
+    pub fn install(&self, wasm: &[u8], cache_dir: &Path) -> Result<String, RuntimeError> {
+        let component =
+            Component::new(&self.engine, wasm).map_err(|e| RuntimeError::Invalid(describe(&e)))?;
+        let plugin = self.prepare(&component, digest(wasm))?;
+        self.write_cache(&component, cache_dir, plugin.digest())?;
+        Ok(plugin.digest)
+    }
+
+    fn write_cache(
+        &self,
+        component: &Component,
+        cache_dir: &Path,
+        digest: &str,
+    ) -> Result<(), RuntimeError> {
+        let bytes = component
+            .serialize()
+            .map_err(|e| RuntimeError::Invalid(describe(&e)))?;
+        let path = self.cache_path(cache_dir, digest);
+        fsutil::write_atomic(&path, &bytes).map_err(RuntimeError::io("writing", path))
+    }
+
+    /// Loads an installed plugin: from the precompiled cache when it matches `digest` and this
+    /// engine, otherwise by re-checking the plugin file against `digest`, compiling it and
+    /// rewriting the cache.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RuntimeError::DigestMismatch`] if the plugin file changed since install, or the
+    /// errors of [`Runtime::check`] and [`Runtime::install`].
+    pub fn load(
+        &self,
+        wasm_path: &Path,
+        digest: &str,
+        cache_dir: &Path,
+    ) -> Result<Plugin, RuntimeError> {
+        let cache = self.cache_path(cache_dir, digest);
+        if cache.is_file() {
+            // SAFETY: wasmtime runs precompiled code as-is, so the file must be one wasmtime
+            // wrote. Cache files are only ever written by `write_cache` on this machine, into the
+            // CLI's own cache directory, named by the plugin's digest and this engine's
+            // fingerprint; wasmtime also rejects files from other versions or settings. A local
+            // attacker who can write that directory can already change the CLI itself.
+            #[expect(unsafe_code, reason = "loading this host's own precompiled cache")]
+            let loaded = unsafe { Component::deserialize_file(&self.engine, &cache) };
+            if let Ok(component) = loaded {
+                return self.prepare(&component, digest.to_owned());
+            }
+        }
+        let wasm = std::fs::read(wasm_path).map_err(RuntimeError::io("reading", wasm_path))?;
+        let actual = crate::digest(&wasm);
+        if actual != digest {
+            return Err(RuntimeError::DigestMismatch {
+                expected: digest.to_owned(),
+                actual,
+            });
+        }
+        let component =
+            Component::new(&self.engine, &wasm).map_err(|e| RuntimeError::Invalid(describe(&e)))?;
+        let plugin = self.prepare(&component, actual)?;
+        self.write_cache(&component, cache_dir, digest)?;
+        Ok(plugin)
+    }
+
+    /// Runs a command.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RuntimeError::TimeLimit`], [`RuntimeError::MemoryLimit`] or
+    /// [`RuntimeError::Trap`] if the plugin did not return, or [`RuntimeError::Sandbox`] if its
+    /// sandbox could not be built. A plugin's own error is in the outcome's `result`.
+    pub fn run_command(
+        &self,
+        plugin: &Plugin,
+        sandbox: &Sandbox,
+        services: Box<dyn Services>,
+        invocation: &Invocation,
+    ) -> Result<CommandOutcome, RuntimeError> {
+        self.call(plugin, sandbox, services, |bindings, store| {
+            bindings
+                .hullkit_plugin_commands()
+                .call_run(store, invocation)
+        })
+    }
+
+    /// Delivers a hook event.
+    ///
+    /// # Errors
+    ///
+    /// As [`Runtime::run_command`].
+    pub fn run_hook(
+        &self,
+        plugin: &Plugin,
+        sandbox: &Sandbox,
+        services: Box<dyn Services>,
+        event: &Event,
+    ) -> Result<HookCallOutcome, RuntimeError> {
+        self.call(plugin, sandbox, services, |bindings, store| {
+            bindings.hullkit_plugin_hooks().call_on_event(store, event)
+        })
+    }
+
+    fn call<T>(
+        &self,
+        plugin: &Plugin,
+        sandbox: &Sandbox,
+        services: Box<dyn Services>,
+        f: impl FnOnce(&PluginBindings, &mut Store<State>) -> wasmtime::Result<T>,
+    ) -> Result<Outcome<T>, RuntimeError> {
+        let (wasi, pipes) = wasi_context(sandbox, services.as_ref())?;
+        let state = State {
+            wasi,
+            table: wasmtime::component::ResourceTable::new(),
+            limiter: Limiter {
+                max_memory: usize::try_from(sandbox.limits.memory_bytes).unwrap_or(usize::MAX),
+                hit: false,
+            },
+            services,
+            grants: Grants::new(sandbox.grants.clone()),
+            plugin: sandbox.plugin.clone(),
+            cwd: sandbox.cwd.clone(),
+            config_file: sandbox.config_file.clone(),
+            cli_name: sandbox.cli_name.clone(),
+            cli_version: sandbox.cli_version.clone(),
+            color: sandbox.color,
+            interactive: sandbox.interactive,
+            json: sandbox.json,
+            log_level: sandbox.log_level,
+            deadline: Instant::now() + sandbox.limits.time,
+            json_result: None,
+        };
+        let mut store = Store::new(&self.engine, state);
+        store.limiter(|state| &mut state.limiter);
+        let ticks = sandbox
+            .limits
+            .time
+            .as_millis()
+            .div_ceil(TICK.as_millis())
+            .max(1);
+        store.set_epoch_deadline(u64::try_from(ticks).unwrap_or(u64::MAX));
+        store.epoch_deadline_trap();
+
+        let result = plugin
+            .pre
+            .instantiate(&mut store)
+            .and_then(|bindings| f(&bindings, &mut store));
+        let result = result.map_err(|error| classify(&error, &store, sandbox))?;
+        let (stdout, stderr) = pipes.map_or_else(Default::default, |(out, err)| {
+            (out.contents().to_vec(), err.contents().to_vec())
+        });
+        Ok(Outcome {
+            result,
+            json_result: store.into_data().json_result,
+            stdout,
+            stderr,
+        })
+    }
+}
+
+/// Turns a failed call into the reason it failed.
+fn classify(error: &wasmtime::Error, store: &Store<State>, sandbox: &Sandbox) -> RuntimeError {
+    if store.data().limiter.hit {
+        return RuntimeError::MemoryLimit(sandbox.limits.memory_bytes);
+    }
+    if error.downcast_ref::<Trap>() == Some(&Trap::Interrupt) {
+        return RuntimeError::TimeLimit(sandbox.limits.time);
+    }
+    RuntimeError::Trap(describe(error))
+}
+
+/// Whether a component may import `name`: the contract's interfaces and the listed WASI ones.
+fn allowed_import(name: &str) -> bool {
+    let interface = name
+        .split_once('@')
+        .map_or(name, |(interface, _)| interface);
+    interface.starts_with("hullkit:plugin/")
+        || hullkit_wit::ALLOWED_WASI_INTERFACES.contains(&interface)
+}
+
+type Pipes = Option<(MemoryOutputPipe, MemoryOutputPipe)>;
+
+/// Builds the WASI context from grants: only granted env vars and directories, plus the private
+/// directories.
+fn wasi_context(
+    sandbox: &Sandbox,
+    services: &dyn Services,
+) -> Result<(wasmtime_wasi::WasiCtx, Pipes), RuntimeError> {
+    let grants = Grants::new(sandbox.grants.clone());
+    let mut builder = WasiCtxBuilder::new();
+    builder.allow_blocking_current_thread(true);
+    builder.arg(&sandbox.cli_name);
+    for var in grants.env_vars() {
+        if let Some(value) = services.env(var) {
+            builder.env(var, value);
+        }
+    }
+    let sandbox_error = |e: wasmtime::Error| RuntimeError::Sandbox(describe(&e));
+    for (dir, writable) in grants.dirs(&sandbox.cwd, sandbox.home.as_deref()) {
+        if !dir.is_dir() {
+            continue;
+        }
+        let perms = if writable {
+            FsPerms::ReadWrite
+        } else {
+            FsPerms::ReadOnly
+        };
+        let guest = dir.to_string_lossy().into_owned();
+        builder
+            .preopened_dir(&dir, &guest, perms)
+            .map_err(sandbox_error)?;
+        if dir == sandbox.cwd {
+            builder
+                .preopened_dir(&dir, ".", perms)
+                .map_err(sandbox_error)?;
+        }
+    }
+    for (dir, guest) in [
+        (&sandbox.data_dir, GUEST_DATA_DIR),
+        (&sandbox.cache_dir, GUEST_CACHE_DIR),
+    ] {
+        std::fs::create_dir_all(dir).map_err(RuntimeError::io("creating", dir.clone()))?;
+        builder
+            .preopened_dir(dir, guest, FsPerms::ReadWrite)
+            .map_err(sandbox_error)?;
+    }
+    let pipes = match &sandbox.stdio {
+        Stdio::Inherit => {
+            builder.inherit_stdin().inherit_stdout().inherit_stderr();
+            None
+        }
+        Stdio::Capture { stdin, limit } => {
+            let out = MemoryOutputPipe::new(*limit);
+            let err = MemoryOutputPipe::new(*limit);
+            builder
+                .stdin(MemoryInputPipe::new(stdin.clone()))
+                .stdout(out.clone())
+                .stderr(err.clone());
+            Some((out, err))
+        }
+    };
+    Ok((builder.build(), pipes))
+}
