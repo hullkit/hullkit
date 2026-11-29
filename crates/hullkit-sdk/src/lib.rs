@@ -40,7 +40,13 @@
 pub mod manifest;
 
 /// Bindings generated from the `hullkit:plugin` WIT contract.
-#[allow(missing_docs, unsafe_code, clippy::all, clippy::pedantic, reason = "generated code")]
+#[allow(
+    missing_docs,
+    unsafe_code,
+    clippy::all,
+    clippy::pedantic,
+    reason = "generated code"
+)]
 pub mod bindings {
     wit_bindgen::generate!({
         world: "plugin",
@@ -52,14 +58,20 @@ pub mod bindings {
 }
 
 pub use bindings::exports::hullkit::plugin::hooks::{Event, HookFailure, Outcome};
-pub use bindings::hullkit::plugin::types::{Arg as ArgValue, Flag as FlagValue, Invocation, PluginError, Value};
+pub use bindings::hullkit::plugin::types::{
+    Arg as ArgValue, Flag as FlagValue, Invocation, PluginError, Value,
+};
 
 /// What most plugins need.
 pub mod prelude {
     pub use crate::manifest::{
-        Arg, Command, DefaultValue, Example, Flag, Hook, Manifest, Permission, State, Topic, ValueType,
+        Arg, Command, DefaultValue, Example, Flag, Hook, Manifest, Permission, State, Topic,
+        ValueType,
     };
-    pub use crate::{Event, Invocation, InvocationExt, Outcome, Plugin, PluginError, Value, eprintln, error, println};
+    pub use crate::{
+        Event, Invocation, InvocationExt, Outcome, Plugin, PluginError, Value, eprintln, error,
+        println,
+    };
 }
 
 /// A plugin's behavior.
@@ -153,11 +165,17 @@ pub trait InvocationExt {
 
 impl InvocationExt for Invocation {
     fn flag_values(&self, name: &str) -> &[Value] {
-        self.flags.iter().find(|f| f.name == name).map_or(&[], |f| f.values.as_slice())
+        self.flags
+            .iter()
+            .find(|f| f.name == name)
+            .map_or(&[], |f| f.values.as_slice())
     }
 
     fn arg_values(&self, name: &str) -> &[Value] {
-        self.args.iter().find(|a| a.name == name).map_or(&[], |a| a.values.as_slice())
+        self.args
+            .iter()
+            .find(|a| a.name == name)
+            .map_or(&[], |a| a.values.as_slice())
     }
 }
 
@@ -166,6 +184,8 @@ impl InvocationExt for Invocation {
 /// `$plugin` implements [`Plugin`]; `$manifest` is a constant [`manifest::Manifest`]. The
 /// manifest's JSON is built at compile time and stored in a `hullkit:manifest` custom section,
 /// which `hullkit build` moves to the top level of the component.
+// rustfmt mis-indents this body (it cannot parse `with_types_in`) and is not stable on it.
+#[rustfmt::skip]
 #[macro_export]
 macro_rules! export_plugin {
     ($plugin:ty, $manifest:expr) => {
@@ -173,7 +193,9 @@ macro_rules! export_plugin {
             struct HullkitExports;
 
             impl $crate::bindings::exports::hullkit::plugin::commands::Guest for HullkitExports {
-                fn run(invocation: $crate::Invocation) -> ::core::result::Result<(), $crate::PluginError> {
+                fn run(
+                    invocation: $crate::Invocation,
+                ) -> ::core::result::Result<(), $crate::PluginError> {
                     <$plugin as $crate::Plugin>::run(invocation)
                 }
             }

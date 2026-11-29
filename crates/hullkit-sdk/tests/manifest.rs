@@ -13,18 +13,25 @@ const FULL: Manifest = Manifest {
             .description("Builds and deploys.\nWaits for \"healthy\".")
             .aliases(&["ship"])
             .json()
-            .examples(&[Example { command: "{bin} {command} api --env prod", description: Some("To prod") }])
+            .examples(&[Example {
+                command: "{bin} {command} api --env prod",
+                description: Some("To prod"),
+            }])
             .args(&[
                 Arg::string("service").summary("The service").required(),
                 Arg::string("region").default(DefaultValue::Text("eu")),
                 Arg::string("extra").multiple(),
             ])
             .flags(&[
-                Flag::one_of("env", "Target", &["staging", "prod"]).short('e').required().env("ACME_ENV"),
+                Flag::one_of("env", "Target", &["staging", "prod"])
+                    .short('e')
+                    .required()
+                    .env("ACME_ENV"),
                 Flag::boolean("force", "Skip checks").short('f').allow_no(),
                 Flag::string("tag", "Tags").multiple(),
                 Flag::integer("port", "Port").default(DefaultValue::Int(-8080)),
-                Flag::new("timeout", ValueType::Duration, "Timeout").default(DefaultValue::Int(30_000)),
+                Flag::new("timeout", ValueType::Duration, "Timeout")
+                    .default(DefaultValue::Int(30_000)),
             ]),
         Command {
             state: State::Deprecated("Use `deploy`."),
@@ -32,11 +39,24 @@ const FULL: Manifest = Manifest {
             hidden: true,
             ..Command::new("deploy:legacy", "Old deploy")
         },
-        Command { state: State::Beta, ..Command::new("deploy:status", "Status") },
+        Command {
+            state: State::Beta,
+            ..Command::new("deploy:status", "Status")
+        },
     ],
-    topics: &[Topic { name: "deploy", description: "Deploy things" }],
-    hooks: &[Hook { event: "prerun", commands: &["deploy:*"] }],
-    permissions: &[Permission { permission: "net:api.acme.dev", reason: "Calls the API", optional: false }],
+    topics: &[Topic {
+        name: "deploy",
+        description: "Deploy things",
+    }],
+    hooks: &[Hook {
+        event: "prerun",
+        commands: &["deploy:*"],
+    }],
+    permissions: &[Permission {
+        permission: "net:api.acme.dev",
+        reason: "Calls the API",
+        optional: false,
+    }],
     memory_mb: Some(64),
     time_ms: Some(10_000),
     ..Manifest::new("acme", "deploy", "1.2.3", "Deploy Acme services.")
@@ -52,12 +72,18 @@ fn full_manifest_is_valid() -> TestResult {
     assert_eq!(manifest.full_name(), "acme/deploy");
     assert_eq!(manifest.api, hullkit_sdk::manifest::API);
     let deploy = &manifest.commands[0];
-    assert_eq!(deploy.description.as_deref(), Some("Builds and deploys.\nWaits for \"healthy\"."));
+    assert_eq!(
+        deploy.description.as_deref(),
+        Some("Builds and deploys.\nWaits for \"healthy\".")
+    );
     assert_eq!(deploy.flags[0].char, Some('e'));
     assert_eq!(deploy.flags[3].default, Some(serde_json::json!(-8080)));
     assert_eq!(deploy.args[1].default, Some(serde_json::json!("eu")));
     assert!(deploy.json && deploy.flags[1].allow_no && deploy.args[2].multiple);
-    assert_eq!(manifest.commands[1].deprecation_message.as_deref(), Some("Use `deploy`."));
+    assert_eq!(
+        manifest.commands[1].deprecation_message.as_deref(),
+        Some("Use `deploy`.")
+    );
     assert!(!manifest.commands[1].strict && manifest.commands[1].hidden);
     assert_eq!(manifest.limits.and_then(|l| l.time_ms), Some(10_000));
     assert_eq!(manifest.hooks[0].commands, ["deploy:*"]);
@@ -73,7 +99,10 @@ fn minimal_manifest_and_escaping() -> TestResult {
     const LEN: usize = json_len(&M);
     let bytes = json::<LEN>(&M);
     let value: serde_json::Value = serde_json::from_slice(&bytes)?;
-    assert_eq!(value["commands"][0]["summary"], "tab\there \u{1} back\\slash é");
+    assert_eq!(
+        value["commands"][0]["summary"],
+        "tab\there \u{1} back\\slash é"
+    );
     assert_eq!(value["schema"], 1);
     hullkit_manifest::parse_json(std::str::from_utf8(&bytes)?)?;
     Ok(())

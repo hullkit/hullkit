@@ -67,7 +67,10 @@ pub enum State {
 
 /// A flag.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[expect(clippy::struct_excessive_bools, reason = "mirrors the manifest's flags")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "mirrors the manifest's flags"
+)]
 pub struct Flag {
     /// The long name, without dashes.
     pub name: &'static str,
@@ -141,7 +144,11 @@ impl Flag {
 
     /// A flag that takes one of `options`.
     #[must_use]
-    pub const fn one_of(name: &'static str, summary: &'static str, options: &'static [&'static str]) -> Self {
+    pub const fn one_of(
+        name: &'static str,
+        summary: &'static str,
+        options: &'static [&'static str],
+    ) -> Self {
         let mut flag = Self::new(name, ValueType::Enum, summary);
         flag.options = options;
         flag
@@ -772,7 +779,10 @@ impl Sink<'_> {
 /// The length of the manifest's JSON, in bytes.
 #[must_use]
 pub const fn json_len(manifest: &Manifest) -> usize {
-    let mut sink = Sink { buf: &mut [], len: 0 };
+    let mut sink = Sink {
+        buf: &mut [],
+        len: 0,
+    };
     sink.manifest(manifest);
     sink.len
 }
@@ -781,7 +791,10 @@ pub const fn json_len(manifest: &Manifest) -> usize {
 #[must_use]
 pub const fn json<const N: usize>(manifest: &Manifest) -> [u8; N] {
     let mut buf = [0_u8; N];
-    let mut sink = Sink { buf: &mut buf, len: 0 };
+    let mut sink = Sink {
+        buf: &mut buf,
+        len: 0,
+    };
     sink.manifest(manifest);
     buf
 }
