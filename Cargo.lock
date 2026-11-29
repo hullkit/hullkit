@@ -748,6 +748,16 @@ dependencies = [
 [[package]]
 name = "hullkit-plugins"
 version = "0.1.0"
+dependencies = [
+ "hullkit",
+ "hullkit-core",
+ "hullkit-manifest",
+ "hullkit-parser",
+ "hullkit-permissions",
+ "hullkit-runtime",
+ "serde_json",
+ "tempfile",
+]
 
 [[package]]
 name = "hullkit-registry-client"
