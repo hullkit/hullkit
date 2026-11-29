@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as root:
     subprocess.run([host, "install", plugin, "50"], env=env, check=True, capture_output=True)
     wall(["--help"], env, 3)
     help50 = wall(["--help"], env, 50)
-    run50 = wall(["hello7", "Ada"], env, 50)
+    run50 = wall(["hello", "Ada"], env, 50)
 
 print("| Metric | Median | p90 | Peak RSS |")
 print("| --- | --- | --- | --- |")
@@ -62,7 +62,7 @@ for label, (med, p90, rss) in [
     ("`--help`, 1 plugin installed", help1),
     ("`--help`, 50 plugins installed", help50),
     ("Run `hello Ada`, cache warm", run),
-    ("Run `hello7 Ada` with 50 plugins installed", run50),
+    ("Run `hello Ada`, cache warm, 50 plugins installed", run50),
 ]:
     print(f"| {label} | {med:.2f} ms | {p90:.2f} ms | {rss:.1f} MB |")
 print()

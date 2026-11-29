@@ -501,19 +501,19 @@ The conformance suite is the release gate: a host build, SDK or contract change 
 
 ## Performance and size budgets
 
-The budgets keep the main benefit of moving off Node: a plugin command should start in single-digit milliseconds, against oclif's 101 ms. Each budget has headroom over the prototype. The prototype used WASI preview 1 modules, not components, so milestone 1 re-measures the same cases with components before the budgets are frozen.
+The budgets keep the main benefit of moving off Node: a plugin command should start in single-digit milliseconds, against oclif's 101 ms. Each budget has headroom over the prototype. The prototype used WASI preview 1 modules, not components, so milestone 1 re-measured the same cases with components and the Rust SDK: every budget held.
 
-| Metric | Budget | Prototype | Notes |
-| --- | --- | --- | --- |
-| `--help`, no plugin code loaded | ≤ 5 ms median | 1.8 ms | Re-test with 50 installed plugins (not yet measured) |
-| Run a plugin command, cache warm | ≤ 10 ms p90 | 3.3 to 5.2 ms p90 | Median 3.0 ms for a command with no I/O |
-| Peak memory, host running a plugin | ≤ 32 MB | 11.1 to 11.9 MB | Host process only; `exec` children not counted |
-| Install, excluding download | ≤ 500 ms | 70 ms | 158 KB plugin, including precompile |
-| Host binary, default extensions | ≤ 25 MB | 19.0 MB | Prototype built without LTO or size optimization |
-| Rust "hello" plugin | ≤ 1 MB | 158 KB | Preview-1 module; component size to be measured |
-| TypeScript and Python "hello" plugins | Component ≤ 25 MB; install ≤ 8 s; precompiled cache ≤ 48 MB; peak memory ≤ 48 MB; cold start ≤ 10 ms p90 | TypeScript 12.0 MB, 5.1 to 5.3 s, 34 MB, 32 MB, 4.2 ms p90; Python 18.3 MB, 3.5 s, 33 MB, 29 MB, 8.4 ms p90 | Approved at gate 0, from the [language experiment](../experiments/language-components/README.md); the 500 ms install budget applies to Rust plugins. Hosts show progress while precompiling |
+| Metric | Budget | Prototype | Milestone 1 | Notes |
+| --- | --- | --- | --- | --- |
+| `--help`, no plugin code loaded | ≤ 5 ms median | 1.8 ms | 2.4 ms; 3.1 ms with 50 plugins installed | |
+| Run a plugin command, cache warm | ≤ 10 ms p90 | 3.3 to 5.2 ms p90 | 5.2 ms p90 (median 4.4 ms); 7.2 ms p90 with 50 plugins installed | Prototype median 3.0 ms for a command with no I/O |
+| Peak memory, host running a plugin | ≤ 32 MB | 11.1 to 11.9 MB | 9.4 to 9.7 MB | Host process only; `exec` children not counted |
+| Install, excluding download | ≤ 500 ms | 70 ms | 43 ms | Including precompile; prototype plugin 158 KB, milestone 1 plugin 79 KB |
+| Host binary, default extensions | ≤ 25 MB | 19.0 MB | 18.4 MB | Milestone 1 with LTO and stripped; the prototype had neither |
+| Rust "hello" plugin | ≤ 1 MB | 158 KB | 79 KB | Prototype: preview-1 module. Milestone 1: component built with the SDK |
+| TypeScript and Python "hello" plugins | Component ≤ 25 MB; install ≤ 8 s; precompiled cache ≤ 48 MB; peak memory ≤ 48 MB; cold start ≤ 10 ms p90 | TypeScript 12.0 MB, 5.1 to 5.3 s, 34 MB, 32 MB, 4.2 ms p90; Python 18.3 MB, 3.5 s, 33 MB, 29 MB, 8.4 ms p90 | Not re-measured | Approved at gate 0, from the [language experiment](../experiments/language-components/README.md); the 500 ms install budget applies to Rust plugins. Hosts show progress while precompiling |
 
-All prototype numbers are medians or p90s from Linux x86\_64 on a 4-core Xeon. CI enforces the budgets on fixed hardware so results are comparable over time.
+All numbers are medians or p90s from Linux x86\_64 on a 4-core Xeon. Milestone 1 numbers come from the [budget measurement](../experiments/m1-budgets/README.md): a plugin built with the Rust SDK, installed in a release host on `hullkit-core`, timed wall-clock including process start. CI enforces the budgets on fixed hardware so results are comparable over time.
 
 ## Delivery plan
 

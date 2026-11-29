@@ -1,4 +1,4 @@
-//! bench-host install <plugin.wasm> [count]   install `count` renamed copies (default 1); prints install_ms
+//! bench-host install <plugin.wasm> [count]   install the plugin, plus `count - 1` renamed copies; prints install_ms
 //! bench-host <argv...>                       run like a CLI named `acme`
 //!
 //! Directories come from ACME_DATA_DIR, ACME_CONFIG_DIR and ACME_CACHE_DIR. With BENCH_RSS=1,
@@ -40,8 +40,9 @@ fn run(args: &[String]) -> Result<u8, Box<dyn std::error::Error>> {
             println!("install_ms={:.1}", start.elapsed().as_secs_f64() * 1000.0);
             return Ok(0);
         }
+        host.install(&wasm, Vec::new())?;
         let manifest = hullkit_manifest::from_component(&wasm)?;
-        for i in 0..count {
+        for i in 1..count {
             let mut variant = manifest.clone();
             variant.name = format!("hello{i}");
             for command in &mut variant.commands {
