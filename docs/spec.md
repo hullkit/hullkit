@@ -257,7 +257,7 @@ Runtime overrides use scoped environment variables, as oclif does: `<BIN>_DATA_D
 | Code | Meaning |
 | --- | --- |
 | 0 | Success |
-| 1 | The plugin returned an error |
+| 1 | The plugin returned an error (or the error's own `exit-code`, when it is not 0), or a `prerun` hook aborted |
 | 2 | Usage error: unknown flag, bad value, missing arg |
 | 77 | Permission denied by policy, or consent refused |
 | 124 | Plugin hit its time limit |
