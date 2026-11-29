@@ -542,6 +542,8 @@ The contract is built and approved before the code that depends on it, and the s
 
 **Gate 0 passed on 2026-11-28.** Approved: the `hullkit:plugin` contract stays at 0.x until the milestone 5 freeze; the manifest's `api` range is advisory and the import check is the only install gate; the reserved flags (`help`, `json`, `version` and `-h`); and the TypeScript and Python budgets proposed from the milestone 0 experiment (component at most 25 MB, install at most 8 s, precompiled cache at most 48 MB, peak memory at most 48 MB, cold start at most 10 ms at p90). Milestone 1 has started.
 
+**Gate 1 passed on 2026-11-29.** Host conformance (22 cases from an SDK-built fixture, covering every `hullkit:plugin` function) passes on Linux x64 and arm64, macOS arm64 and x64, and Windows x64, with one fixture `.wasm` built once and run on all five. Every milestone 1 budget holds with components (see the budget table). Carried into milestone 2: the security fixtures as a suite (stdout flooding and invalid pointers are not yet covered), password prompts and keychain access in the terminal host, and `#[command]` attribute macros for the Rust SDK. Milestone 2 has started.
+
 ## Risks and decisions
 
 The biggest technical unknowns are how big and how slow TypeScript and Python plugins are as components, and whether wasmtime can match minor contract versions at link time. Both are scheduled as spikes in milestone 0 so they can change the design before code depends on it.
