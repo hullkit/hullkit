@@ -1,0 +1,21 @@
+# The host conformance fixture: a plugin, written with the Rust SDK, whose commands call every
+# function of the hullkit:plugin contract and print what came back. Built once and run on
+# every platform. It is its own workspace because it builds for wasm32-wasip2.
+[package]
+name = "conformance-plugin"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+hullkit-sdk = { path = "../../../hullkit-sdk" }
+
+[profile.release]
+opt-level = "s"
+strip = true
+
+[workspace]

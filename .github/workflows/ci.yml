@@ -30,16 +30,40 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
-  test:
-    name: test (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  fixture:
+    name: build the conformance fixture
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
+      - run: cargo run -p hullkit --locked -- build --path crates/hullkit-conformance/fixtures/plugin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: conformance-fixture
+          path: crates/hullkit-conformance/fixtures/plugin/target/hullkit/hullkit-conformance-0.1.0.wasm
+          if-no-files-found: error
+
+  # The five supported platforms. Every one runs the same conformance fixture .wasm, built once
+  # above, which is what proves a plugin is one artifact for every OS.
+  test:
+    name: test (${{ matrix.os }})
+    needs: fixture
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      HULLKIT_CONFORMANCE_FIXTURE: ${{ github.workspace }}/fixture/hullkit-conformance-0.1.0.wasm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: conformance-fixture
+          path: fixture
+      - uses: Swatinem/rust-cache@v2
+      - name: Host conformance with the shared fixture
+        run: cargo run -p hullkit-conformance --locked -- "$HULLKIT_CONFORMANCE_FIXTURE"
       - run: cargo test --workspace --locked
       - run: cargo test --workspace --doc --locked
       - run: cargo test --workspace --profile release-assertions --locked

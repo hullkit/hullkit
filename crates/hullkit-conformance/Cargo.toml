@@ -9,5 +9,12 @@ repository.workspace = true
 homepage.workspace = true
 publish.workspace = true
 
+[dependencies]
+hullkit = { path = "../hullkit" }
+hullkit-core = { path = "../hullkit-core" }
+hullkit-runtime = { path = "../hullkit-runtime" }
+hullkit-wit = { path = "../hullkit-wit" }
+tempfile = "3.27.0"
+
 [lints]
 workspace = true

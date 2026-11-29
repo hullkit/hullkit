@@ -155,7 +155,8 @@ The `release-assertions` profile (optimized, with debug assertions and overflow 
 | Job | Commands |
 | --- | --- |
 | fmt and clippy | `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` |
-| test (Linux, macOS, Windows) | `cargo test --workspace --locked`; `cargo test --workspace --doc --locked`; `cargo test --workspace --profile release-assertions --locked`; `cargo test -p hullkit-permissions --test no_alloc --locked -- --test-threads=1` |
+| conformance fixture | `cargo run -p hullkit -- build --path crates/hullkit-conformance/fixtures/plugin`, uploaded once for every platform |
+| test (Linux x64 and arm64, macOS arm64 and x64, Windows x64) | `cargo run -p hullkit-conformance --locked -- <shared fixture>`; `cargo test --workspace --locked`; `cargo test --workspace --doc --locked`; `cargo test --workspace --profile release-assertions --locked`; `cargo test -p hullkit-permissions --test no_alloc --locked -- --test-threads=1` |
 | strict crates without std | `cargo check -p hullkit-wit -p hullkit-permissions --no-default-features --locked`; `cargo build -p hullkit-wit -p hullkit-permissions --target thumbv7em-none-eabihf --locked` |
 | MSRV | `cargo +1.98.0 check --workspace --all-targets --locked` |
 | dependency policy | `cargo deny check` |

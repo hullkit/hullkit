@@ -5,3 +5,4 @@
 __pycache__/
 /crates/*/tests/fixtures/*/target/
 /examples/*/target/
+/crates/*/fixtures/*/target/

@@ -500,9 +500,11 @@ impl<'h> Run<'h> {
             context: self.context(),
         };
         let time = host.limits(&record.manifest).time;
-        let outcome = self
-            .session(plugin)
-            .and_then(|session| session.run_command(&invocation, time));
+        let json = self.json;
+        let outcome = self.session(plugin).and_then(|session| {
+            session.set_json(json);
+            session.run_command(&invocation, time)
+        });
         self.mark("run");
         let (code, failure, json_result) = match outcome {
             Ok(outcome) => {
@@ -593,6 +595,7 @@ impl<'h> Run<'h> {
     fn hooks(&mut self, name: &str, command: Option<&str>, event: &Event) -> Option<PluginError> {
         let host = self.host;
         let time = Duration::from_millis(u64::from(host.config.limits.hook_time_ms));
+        let json = self.json;
         for (index, record) in host.records.iter().enumerate() {
             let subscribed = record.manifest.hooks.iter().any(|hook| {
                 hook.event == name && command.is_none_or(|id| hook_matches(&hook.commands, id))
@@ -601,9 +604,10 @@ impl<'h> Run<'h> {
                 continue;
             }
             let plugin = record.manifest.full_name();
-            let result = self
-                .session(index)
-                .and_then(|session| session.run_hook(event, time));
+            let result = self.session(index).and_then(|session| {
+                session.set_json(json);
+                session.run_hook(event, time)
+            });
             match result {
                 Ok(outcome) => {
                     self.forward(&outcome.stdout, &outcome.stderr);
