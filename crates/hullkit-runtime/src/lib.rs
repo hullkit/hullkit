@@ -42,9 +42,9 @@ mod services;
 pub use config_store::MAX_CONFIG_BYTES;
 pub use engine::{
     CommandOutcome, GUEST_CACHE_DIR, GUEST_DATA_DIR, HookCallOutcome, Outcome, Plugin, Runtime,
-    digest,
+    Session, digest,
 };
-pub use error::{MEMORY_LIMIT_EXIT_CODE, RuntimeError, TIME_LIMIT_EXIT_CODE};
+pub use error::{MEMORY_LIMIT_EXIT_CODE, RuntimeError, TIME_LIMIT_EXIT_CODE, TRAP_EXIT_CODE};
 pub use host::{MAX_JSON_RESULT, Spinner};
 pub use process::MAX_PROCESS_OUTPUT;
 pub use sandbox::{DEFAULT_HOOK_TIME, DEFAULT_MEMORY_BYTES, DEFAULT_TIME, Limits, Sandbox, Stdio};

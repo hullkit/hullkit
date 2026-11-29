@@ -273,51 +273,20 @@ impl Runtime {
         Ok(plugin)
     }
 
-    /// Runs a command.
+    /// Instantiates a plugin in its sandbox. The session takes any number of command and hook
+    /// calls, so state carries from one call to the next, as from a `prerun` hook to the command.
+    /// Instantiation counts against `sandbox.limits.time`.
     ///
     /// # Errors
     ///
-    /// Returns [`RuntimeError::TimeLimit`], [`RuntimeError::MemoryLimit`] or
-    /// [`RuntimeError::Trap`] if the plugin did not return, or [`RuntimeError::Sandbox`] if its
-    /// sandbox could not be built. A plugin's own error is in the outcome's `result`.
-    pub fn run_command(
+    /// Returns [`RuntimeError::Sandbox`] if the sandbox cannot be built, or the errors of a call
+    /// if the plugin fails while starting.
+    pub fn start(
         &self,
         plugin: &Plugin,
         sandbox: &Sandbox,
         services: Box<dyn Services>,
-        invocation: &Invocation,
-    ) -> Result<CommandOutcome, RuntimeError> {
-        self.call(plugin, sandbox, services, |bindings, store| {
-            bindings
-                .hullkit_plugin_commands()
-                .call_run(store, invocation)
-        })
-    }
-
-    /// Delivers a hook event.
-    ///
-    /// # Errors
-    ///
-    /// As [`Runtime::run_command`].
-    pub fn run_hook(
-        &self,
-        plugin: &Plugin,
-        sandbox: &Sandbox,
-        services: Box<dyn Services>,
-        event: &Event,
-    ) -> Result<HookCallOutcome, RuntimeError> {
-        self.call(plugin, sandbox, services, |bindings, store| {
-            bindings.hullkit_plugin_hooks().call_on_event(store, event)
-        })
-    }
-
-    fn call<T>(
-        &self,
-        plugin: &Plugin,
-        sandbox: &Sandbox,
-        services: Box<dyn Services>,
-        f: impl FnOnce(&PluginBindings, &mut Store<State>) -> wasmtime::Result<T>,
-    ) -> Result<Outcome<T>, RuntimeError> {
+    ) -> Result<Session, RuntimeError> {
         let (wasi, pipes) = wasi_context(sandbox, services.as_ref())?;
         let deadline = Instant::now() + sandbox.limits.time;
         let state = State {
@@ -348,39 +317,168 @@ impl Runtime {
         };
         let mut store = Store::new(&self.engine, state);
         store.limiter(|state| &mut state.limiter);
-        let ticks = sandbox
-            .limits
-            .time
-            .as_millis()
-            .div_ceil(TICK.as_millis())
-            .max(1);
-        store.set_epoch_deadline(u64::try_from(ticks).unwrap_or(u64::MAX));
         store.epoch_deadline_trap();
-
-        let result = plugin
+        set_deadline(&mut store, sandbox.limits.time);
+        let bindings = plugin
             .pre
             .instantiate(&mut store)
-            .and_then(|bindings| f(&bindings, &mut store));
-        let result = result.map_err(|error| classify(&error, &store, sandbox))?;
-        let (stdout, stderr) = pipes.map_or_else(Default::default, |(out, err)| {
-            (out.contents().to_vec(), err.contents().to_vec())
-        });
+            .map_err(|error| classify(&error, &store, sandbox.limits))?;
+        Ok(Session {
+            store,
+            bindings,
+            pipes,
+            limits: sandbox.limits,
+            read: (0, 0),
+            failed: false,
+        })
+    }
+
+    /// Runs a command in a fresh session.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RuntimeError::TimeLimit`], [`RuntimeError::MemoryLimit`] or
+    /// [`RuntimeError::Trap`] if the plugin did not return, or [`RuntimeError::Sandbox`] if its
+    /// sandbox could not be built. A plugin's own error is in the outcome's `result`.
+    pub fn run_command(
+        &self,
+        plugin: &Plugin,
+        sandbox: &Sandbox,
+        services: Box<dyn Services>,
+        invocation: &Invocation,
+    ) -> Result<CommandOutcome, RuntimeError> {
+        self.start(plugin, sandbox, services)?
+            .run_command(invocation, sandbox.limits.time)
+    }
+
+    /// Delivers a hook event in a fresh session.
+    ///
+    /// # Errors
+    ///
+    /// As [`Runtime::run_command`].
+    pub fn run_hook(
+        &self,
+        plugin: &Plugin,
+        sandbox: &Sandbox,
+        services: Box<dyn Services>,
+        event: &Event,
+    ) -> Result<HookCallOutcome, RuntimeError> {
+        self.start(plugin, sandbox, services)?
+            .run_hook(event, sandbox.limits.time)
+    }
+}
+
+/// One instance of a plugin, called once or more.
+pub struct Session {
+    store: Store<State>,
+    bindings: PluginBindings,
+    pipes: Pipes,
+    limits: crate::Limits,
+    /// How much captured standard output and error earlier calls returned.
+    read: (usize, usize),
+    /// A call trapped or hit a limit; the instance must not be entered again.
+    failed: bool,
+}
+
+impl std::fmt::Debug for Session {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Session")
+            .field("failed", &self.failed)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Session {
+    /// Runs a command, limited to `time`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Runtime::run_command`], and [`RuntimeError::Trap`] if an earlier call in this session
+    /// failed.
+    pub fn run_command(
+        &mut self,
+        invocation: &Invocation,
+        time: Duration,
+    ) -> Result<CommandOutcome, RuntimeError> {
+        self.call(time, |bindings, store| {
+            bindings
+                .hullkit_plugin_commands()
+                .call_run(store, invocation)
+        })
+    }
+
+    /// Delivers a hook event, limited to `time`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Session::run_command`].
+    pub fn run_hook(
+        &mut self,
+        event: &Event,
+        time: Duration,
+    ) -> Result<HookCallOutcome, RuntimeError> {
+        self.call(time, |bindings, store| {
+            bindings.hullkit_plugin_hooks().call_on_event(store, event)
+        })
+    }
+
+    fn call<T>(
+        &mut self,
+        time: Duration,
+        f: impl FnOnce(&PluginBindings, &mut Store<State>) -> wasmtime::Result<T>,
+    ) -> Result<Outcome<T>, RuntimeError> {
+        if self.failed {
+            return Err(RuntimeError::Trap(
+                "an earlier call to this plugin failed".to_owned(),
+            ));
+        }
+        let deadline = Instant::now() + time;
+        self.store.data_mut().deadline = deadline;
+        self.store.data_mut().http_hooks.deadline = deadline;
+        self.store.data_mut().json_result = None;
+        set_deadline(&mut self.store, time);
+        let limits = crate::Limits {
+            time,
+            ..self.limits
+        };
+        let result = f(&self.bindings, &mut self.store).map_err(|error| {
+            self.failed = true;
+            classify(&error, &self.store, limits)
+        })?;
+        let (stdout, stderr) = match &self.pipes {
+            Some((out, err)) => {
+                let (out, err) = (out.contents(), err.contents());
+                let fresh = (
+                    out.get(self.read.0..).unwrap_or_default().to_vec(),
+                    err.get(self.read.1..).unwrap_or_default().to_vec(),
+                );
+                self.read = (out.len(), err.len());
+                fresh
+            }
+            None => Default::default(),
+        };
         Ok(Outcome {
             result,
-            json_result: store.into_data().json_result,
+            json_result: self.store.data_mut().json_result.take(),
             stdout,
             stderr,
         })
     }
 }
 
+/// Sets the epoch deadline `time` from now.
+fn set_deadline(store: &mut Store<State>, time: Duration) {
+    let ticks = time.as_millis().div_ceil(TICK.as_millis()).max(1);
+    store.set_epoch_deadline(u64::try_from(ticks).unwrap_or(u64::MAX));
+}
+
 /// Turns a failed call into the reason it failed.
-fn classify(error: &wasmtime::Error, store: &Store<State>, sandbox: &Sandbox) -> RuntimeError {
+fn classify(error: &wasmtime::Error, store: &Store<State>, limits: crate::Limits) -> RuntimeError {
     if store.data().limiter.hit {
-        return RuntimeError::MemoryLimit(sandbox.limits.memory_bytes);
+        return RuntimeError::MemoryLimit(limits.memory_bytes);
     }
     if error.downcast_ref::<Trap>() == Some(&Trap::Interrupt) {
-        return RuntimeError::TimeLimit(sandbox.limits.time);
+        return RuntimeError::TimeLimit(limits.time);
     }
     RuntimeError::Trap(describe(error))
 }
