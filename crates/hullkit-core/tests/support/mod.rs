@@ -202,7 +202,7 @@ impl Cli {
     }
 
     /// Runs a command line and returns the exit code, stdout and stderr, clearing them after.
-    pub fn run(&self, host: &Host, line: &str) -> (u8, String, String) {
+    pub fn run(&self, host: &mut Host, line: &str) -> (u8, String, String) {
         let argv: Vec<&str> = line.split_whitespace().collect();
         let code = host.run(&argv);
         let result = (code, self.capture.stdout(), self.capture.stderr());

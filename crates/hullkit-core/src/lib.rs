@@ -14,8 +14,8 @@
 //!    `postrun` (on success) and `finally` hooks. Each plugin gets one instance for the run,
 //!    shared by its hooks and its command.
 //!
-//! Precedence is the built-in commands, then core plugins in configuration order, then user
-//! plugins by name; [`Host::install`] refuses a plugin whose command ids or aliases are taken.
+//! Precedence is the built-in commands, then native [`Extension`]s, then core plugins in
+//! configuration order, then user plugins by name; [`Host::install`] refuses a plugin whose command ids or aliases are taken.
 //! Hooks run in the same order. `<PREFIX>_DEBUG` prints how long each phase took.
 //!
 //! ```no_run
@@ -23,7 +23,7 @@
 //!
 //! let config = CliConfig::new("acme", "2.1.0");
 //! let code = match Host::new(config) {
-//!     Ok(host) => host.run(&std::env::args().skip(1).collect::<Vec<_>>()),
+//!     Ok(mut host) => host.run(&std::env::args().skip(1).collect::<Vec<_>>()),
 //!     Err(error) => {
 //!         eprintln!("Error: {error}");
 //!         1
@@ -40,6 +40,7 @@
 mod config;
 mod dirs;
 mod error;
+mod extension;
 mod host;
 mod registry;
 mod routing;
@@ -51,7 +52,10 @@ use std::path::Path;
 pub use config::{CliConfig, CorePlugin, LimitPolicy, TopicSeparator};
 pub use dirs::Dirs;
 pub use error::CoreError;
-pub use host::{BUILT_IN_COMMANDS, Console, Host, NOT_FOUND_EXIT_CODE, ServicesFactory};
+pub use extension::{Extension, ExtensionContext};
+pub use host::{
+    BUILT_IN_COMMANDS, Console, Host, NOT_FOUND_EXIT_CODE, PERMISSION_EXIT_CODE, ServicesFactory,
+};
 pub use registry::{InstalledPlugin, REGISTRY_SCHEMA, Registry};
 pub use terminal::Terminal;
 
