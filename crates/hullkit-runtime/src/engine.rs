@@ -99,9 +99,21 @@ impl Ticker {
         let thread = std::thread::Builder::new()
             .name("hullkit-epoch".to_owned())
             .spawn(move || {
-                while !flag.load(Ordering::Relaxed) {
-                    std::thread::sleep(TICK);
+                // Parks rather than sleeps, so dropping the runtime wakes the thread at once
+                // instead of waiting out the tick; re-parks after early wake-ups so ticks are
+                // never short.
+                let mut next = Instant::now() + TICK;
+                loop {
+                    let now = Instant::now();
+                    if flag.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    if now < next {
+                        std::thread::park_timeout(next - now);
+                        continue;
+                    }
                     engine.increment_epoch();
+                    next += TICK;
                 }
             })
             .ok();
@@ -111,8 +123,9 @@ impl Ticker {
 
 impl Drop for Ticker {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+        self.stop.store(true, Ordering::SeqCst);
         if let Some(thread) = self.thread.take() {
+            thread.thread().unpark();
             let _ = thread.join();
         }
     }
