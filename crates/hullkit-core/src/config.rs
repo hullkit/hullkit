@@ -1,6 +1,9 @@
 //! The CLI author's configuration.
 
 use std::borrow::Cow;
+use std::sync::Arc;
+
+use crate::Extension;
 
 /// How topics are joined when typed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -72,6 +75,8 @@ pub struct CliConfig {
     pub description: Option<String>,
     /// How topics are joined.
     pub topic_separator: TopicSeparator,
+    /// Native extensions, such as `hullkit-plugins`. Their commands come before every plugin's.
+    pub extensions: Vec<Arc<dyn Extension>>,
     /// Plugins embedded in the binary, in hook order.
     pub core_plugins: Vec<CorePlugin>,
     /// Memory and time limits.
@@ -89,6 +94,7 @@ impl CliConfig {
             version: version.into(),
             description: None,
             topic_separator: TopicSeparator::Space,
+            extensions: Vec::new(),
             core_plugins: Vec::new(),
             limits: LimitPolicy::default(),
         }

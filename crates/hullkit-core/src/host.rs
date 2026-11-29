@@ -24,6 +24,9 @@ use crate::{CliConfig, CoreError, Dirs, InstalledPlugin, Registry, Terminal, Top
 /// Exit code when no command matches.
 pub const NOT_FOUND_EXIT_CODE: u8 = 127;
 
+/// Exit code when policy or the user refuses a permission.
+pub const PERMISSION_EXIT_CODE: u8 = 77;
+
 /// Commands the host itself provides. Plugins cannot use these ids.
 pub const BUILT_IN_COMMANDS: &[&str] = &["help"];
 
@@ -78,6 +81,7 @@ struct Record {
 
 #[derive(Debug)]
 enum Source {
+    Extension(Arc<dyn crate::Extension>),
     Core(Cow<'static, [u8]>),
     User { wasm: PathBuf, digest: String },
 }
@@ -86,7 +90,7 @@ enum Source {
 pub struct Host {
     config: CliConfig,
     dirs: Dirs,
-    console: Console,
+    pub(crate) console: Console,
     runtime: Runtime,
     registry: Registry,
     /// Core plugins in configuration order, then user plugins by full name: precedence order
@@ -136,6 +140,16 @@ impl Host {
             records: Vec::new(),
             core_count: 0,
         };
+        for extension in host.config.extensions.clone() {
+            let manifest = extension.manifest().clone();
+            host.check_free(&manifest, None)?;
+            host.records.push(Record {
+                manifest,
+                grants: Vec::new(),
+                source: Source::Extension(extension),
+                linked: false,
+            });
+        }
         for core in host.config.core_plugins.clone() {
             let manifest = hullkit_manifest::from_component(&core.wasm)?;
             host.check_free(&manifest, None)?;
@@ -286,13 +300,56 @@ impl Host {
         Ok(removed)
     }
 
+    /// The CLI author's configuration.
+    #[must_use]
+    pub fn config(&self) -> &CliConfig {
+        &self.config
+    }
+
+    /// Replaces an installed plugin's grants. Each must be a permission the plugin requests.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::NotInstalled`], [`CoreError::NotRequested`], or [`CoreError::Io`] if
+    /// the registry cannot be written.
+    pub fn set_grants(&mut self, full_name: &str, grants: Vec<String>) -> Result<(), CoreError> {
+        let plugin = self
+            .registry
+            .plugins
+            .iter_mut()
+            .find(|p| p.manifest.full_name() == full_name)
+            .ok_or_else(|| CoreError::NotInstalled(full_name.to_owned()))?;
+        if let Some(grant) = grants.iter().find(|g| {
+            !plugin
+                .manifest
+                .permissions
+                .iter()
+                .any(|p| &p.permission == *g)
+        }) {
+            return Err(CoreError::NotRequested(grant.clone()));
+        }
+        plugin.grants = grants;
+        self.registry.save(&self.dirs.registry())?;
+        self.load_user_records();
+        Ok(())
+    }
+
     /// Runs one command line (the words after the CLI's name) and returns the exit code.
-    pub fn run<S: AsRef<str>>(&self, argv: &[S]) -> u8 {
+    pub fn run<S: AsRef<str>>(&mut self, argv: &[S]) -> u8 {
         let argv: Vec<String> = argv.iter().map(|a| a.as_ref().to_owned()).collect();
         let mut run = Run::new(self, &argv);
         let code = run.execute();
+        let pending = run.extension.take();
         run.timings();
-        code
+        drop(run);
+        match pending {
+            Some((extension, id, parsed)) => {
+                let out = (self.console.services)();
+                let mut context = crate::ExtensionContext { host: self, out };
+                extension.run(&mut context, &id, &parsed)
+            }
+            None => code,
+        }
     }
 
     fn help_cli(&self) -> hullkit_help::Cli<'_> {
@@ -358,6 +415,8 @@ struct Run<'h> {
     out: Box<dyn Services>,
     sessions: HashMap<usize, Session>,
     json: bool,
+    /// An extension command to run once the run's borrow of the host ends.
+    extension: Option<(Arc<dyn crate::Extension>, String, Parsed)>,
     timings: Vec<(&'static str, Duration)>,
     started: Instant,
 }
@@ -370,6 +429,7 @@ impl<'h> Run<'h> {
             out: (host.console.services)(),
             sessions: HashMap::new(),
             json: false,
+            extension: None,
             timings: Vec::new(),
             started: Instant::now(),
         }
@@ -473,6 +533,10 @@ impl<'h> Run<'h> {
             self.eprint(&text);
         }
 
+        if let Source::Extension(extension) = &record.source {
+            self.extension = Some((Arc::clone(extension), declaration.id.clone(), parsed));
+            return 0;
+        }
         self.command(plugin, &declaration.id, &parsed, rest)
     }
 
@@ -759,6 +823,9 @@ impl<'h> Run<'h> {
 /// Loads a plugin's compiled code.
 fn load(host: &Host, record: &Record) -> Result<Plugin, RuntimeError> {
     match &record.source {
+        Source::Extension(_) => Err(RuntimeError::Trap(
+            "extensions do not run in the runtime".to_owned(),
+        )),
         Source::Core(wasm) => host.runtime.load_embedded(wasm, &host.dirs.precompiled()),
         Source::User { wasm, digest } => host.runtime.load(wasm, digest, &host.dirs.precompiled()),
     }

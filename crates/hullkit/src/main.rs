@@ -105,7 +105,7 @@ fn run(args: &[String]) -> Result<u8, Box<dyn std::error::Error>> {
                 color: Terminal::color(),
                 inherit_stdio: true,
             };
-            let host = Host::with_console(config, console)?;
+            let mut host = Host::with_console(config, console)?;
             Ok(host.run(&args[2..]))
         }
         Some(other) => Err(format!("unknown command `{other}`; run `hullkit --help`").into()),
