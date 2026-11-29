@@ -154,6 +154,9 @@ mod tests {
         Dirs::resolve_for(os, "acme", "ACME", &|name| vars.get(name).cloned()).ok()
     }
 
+    // XDG paths must be absolute, and whether `/tmp/c` is absolute depends on the host's path
+    // rules (on Windows it has no drive letter), so this can only be checked on a Unix host.
+    #[cfg(unix)]
     #[test]
     fn linux_follows_xdg() {
         let dirs = resolve(
