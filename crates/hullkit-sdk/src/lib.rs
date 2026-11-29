@@ -69,8 +69,8 @@ pub mod prelude {
         ValueType,
     };
     pub use crate::{
-        Event, Invocation, InvocationExt, Outcome, Plugin, PluginError, Value, eprintln, error,
-        println,
+        Event, HookFailure, Invocation, InvocationExt, Outcome, Plugin, PluginError, Value,
+        eprintln, error, println,
     };
 }
 
