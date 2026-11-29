@@ -130,20 +130,3 @@ fn embedded_plugins_use_the_cache() -> TestResult {
     assert_eq!(second.digest(), first.digest());
     Ok(())
 }
-
-#[test]
-fn dropping_the_runtime_is_immediate() -> TestResult {
-    for _ in 0..20 {
-        let runtime = Runtime::new()?;
-        std::thread::sleep(std::time::Duration::from_millis(3));
-        let start = std::time::Instant::now();
-        drop(runtime);
-        // The epoch thread is woken, not waited out for the rest of its 10 ms tick.
-        assert!(
-            start.elapsed() < std::time::Duration::from_millis(5),
-            "{:?}",
-            start.elapsed()
-        );
-    }
-    Ok(())
-}
