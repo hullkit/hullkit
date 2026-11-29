@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use hullkit_permissions::{Dir, Permission};
+use hullkit_permissions::{Dir, Permission, Scheme};
 
 /// The permissions granted to one plugin, as permission strings.
 #[derive(Clone, Debug, Default)]
@@ -36,6 +36,30 @@ impl Grants {
                 program: granted,
                 subcommand,
             } => granted == program && (subcommand.is_none() || subcommand == first),
+            _ => false,
+        })
+    }
+
+    /// Whether a request to `host:port` is granted: `net:<host>[:<port>]` for HTTPS,
+    /// `net:http://<host>:<port>` for plain HTTP, and `net:*.<domain>` for HTTPS on port 443 to
+    /// any subdomain. `host` must be lowercase without a trailing dot.
+    pub(crate) fn net(&self, https: bool, host: &str, port: u16) -> bool {
+        let scheme = if https { Scheme::Https } else { Scheme::Http };
+        self.parsed().any(|p| match p {
+            Permission::Net {
+                scheme: granted,
+                host: granted_host,
+                port: granted_port,
+            } => {
+                granted == scheme && granted_port == port && granted_host.eq_ignore_ascii_case(host)
+            }
+            Permission::NetSubdomains(domain) => {
+                https
+                    && port == 443
+                    && host.len() > domain.len() + 1
+                    && host.ends_with(&domain.to_ascii_lowercase())
+                    && host.as_bytes().get(host.len() - domain.len() - 1) == Some(&b'.')
+            }
             _ => false,
         })
     }
@@ -101,6 +125,27 @@ mod tests {
         assert!(!g.exec("git", None));
         assert!(g.exec("ls", None) && g.exec("ls", Some("-la")));
         assert!(!g.exec("sh", None));
+    }
+
+    #[test]
+    fn network() {
+        let g = grants(&[
+            "net:api.acme.dev",
+            "net:http://127.0.0.1:8080",
+            "net:*.Acme.io",
+            "net:ci.acme.dev:8443",
+        ]);
+        assert!(g.net(true, "api.acme.dev", 443));
+        assert!(!g.net(true, "api.acme.dev", 8443));
+        assert!(!g.net(false, "api.acme.dev", 443));
+        assert!(!g.net(true, "evil-api.acme.dev", 443));
+        assert!(g.net(false, "127.0.0.1", 8080));
+        assert!(!g.net(true, "127.0.0.1", 8080));
+        assert!(!g.net(false, "127.0.0.1", 8081));
+        assert!(g.net(true, "a.acme.io", 443) && g.net(true, "a.b.acme.io", 443));
+        assert!(!g.net(true, "acme.io", 443) && !g.net(true, "notacme.io", 443));
+        assert!(!g.net(true, "a.acme.io", 8443) && !g.net(false, "a.acme.io", 443));
+        assert!(g.net(true, "ci.acme.dev", 8443) && !g.net(true, "ci.acme.dev", 443));
     }
 
     #[test]

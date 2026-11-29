@@ -17,8 +17,9 @@
 //! The embedding CLI supplies the terminal, prompts, settings and keychain through
 //! [`Services`].
 //!
-//! Outgoing HTTP (`wasi:http`, gated by `net:` grants) is not provided yet, so plugins that import
-//! it fail the install check.
+//! Outgoing HTTP goes through `wasi:http`. Each request is checked against the plugin's `net:`
+//! grants, and names that resolve to private, loopback or link-local addresses are refused
+//! unless a grant names that exact address.
 //!
 //! # Memory profile
 //!
@@ -33,6 +34,7 @@ mod error;
 mod fsutil;
 mod grants;
 mod host;
+mod http;
 mod process;
 mod sandbox;
 mod services;
